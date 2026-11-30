@@ -40,11 +40,15 @@ const sinServir = (e: PedidoDeLaCuenta) => cuenta(e) && e.estado !== 'SERVIDO'
 
 // P-03 (seguimiento), P-03b (confirmar cancelar), P-03c (ya fue aprobado), P-03d (confirmar pedir la cuenta), P-03e
 // (cuenta pedida) y P-03f (pedidos sin servir). Solo para el iniciador: en modo lectura vuelve a la carta, como P-02.
+// Si Caja cierra la cuenta (llega por el WebSocket o por un 409, que vuelven a pedir el estado), también vuelve a la
+// carta, que pasa a modo lectura con el aviso (ST-41).
 export default function PaginaCuentaCliente() {
   const { token = '' } = useParams<{ token: string }>()
-  const { entrada, reintentar } = useEntradaMesa(token)
+  const { entrada, reintentar, cuentaCerrada, marcarCuentaCerrada } = useEntradaMesa(token)
   const sesion = entrada.estado === 'lista' ? entrada.sesion : null
-  const { estado, fallo, conexion, actualizar } = useSeguimiento(sesion?.esIniciador ? sesion.tokenSesion : null)
+  const { estado, fallo, conexion, actualizar } = useSeguimiento(
+    sesion?.esIniciador && !cuentaCerrada ? sesion.tokenSesion : null,
+  )
   const [aCancelar, setACancelar] = useState<{ id: number; numero: number } | null>(null)
   const [cancelando, setCancelando] = useState(false)
   const [aPedirCuenta, setAPedirCuenta] = useState(false)
@@ -67,10 +71,14 @@ export default function PaginaCuentaCliente() {
     window.scrollTo({ top: 0 })
   }, [aviso, cuentaEstado])
 
+  useEffect(() => {
+    if (cuentaEstado === 'CERRADA') marcarCuentaCerrada()
+  }, [cuentaEstado, marcarCuentaCerrada])
+
   const rutaCarta = `/mesa/${encodeURIComponent(token)}`
 
   if (entrada.estado !== 'lista') return <PantallaDeEntrada entrada={entrada} onReintentar={reintentar} />
-  if (!entrada.sesion.esIniciador) return <Navigate to={rutaCarta} replace />
+  if (!entrada.sesion.esIniciador || cuentaCerrada) return <Navigate to={rutaCarta} replace />
 
   const { numero, sesion: sesionLista } = entrada
 
@@ -130,7 +138,7 @@ export default function PaginaCuentaCliente() {
         const ahora = await actualizar()
         if (ahora === null) setAviso({ tipo: 'error', texto: `No pudimos pedir la cuenta. ${PROBA_DE_NUEVO}` })
         else if (ahora.pedidos.some(sinServir)) setAviso({ tipo: 'sin-servir' })
-        else if (ahora.cuentaEstado !== 'SOLICITADA') {
+        else if (ahora.cuentaEstado === 'ABIERTA') {
           setAviso({ tipo: 'error', texto: f.detalle ?? 'No se pudo pedir la cuenta.' })
         }
       } else {
@@ -299,7 +307,7 @@ export default function PaginaCuentaCliente() {
           componente que devuelve null contaría como acción y dejaría "Llamar al mozo" de 108 px con el lado vacío.
           Abierta, con algún pedido que sume: "Pedir la cuenta". Pedida: P-03e, sin poder tocarse. Cerrada, o sin
           nada que cobrar: nada, y "Llamar al mozo" va a todo el ancho. */}
-      <BarraDeAbajo tokenSesion={sesionLista.tokenSesion}>
+      <BarraDeAbajo tokenSesion={sesionLista.tokenSesion} onCuentaCerrada={marcarCuentaCerrada}>
         {estado?.cuentaEstado === 'ABIERTA' && estado.pedidos.some(cuenta) && (
           <button
             type="button"

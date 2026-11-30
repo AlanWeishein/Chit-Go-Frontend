@@ -1,22 +1,39 @@
 import { useState } from 'react'
-import { cambiarFinDeAusencia, type EmpleadoDetalle } from '../../../compartido/api/empleados'
-import { textoDelError } from '../../../compartido/api/errores'
+import {
+  borrarAusencia,
+  cambiarFinDeAusencia,
+  type Ausencia,
+  type EmpleadoDetalle,
+  type TipoAusencia,
+} from '../../../compartido/api/empleados'
+import { statusDe, textoDelError } from '../../../compartido/api/errores'
 import iconoMas from '../../../compartido/ui/iconos/plus.svg'
+import iconoBorrar from '../../../compartido/ui/iconos/trash.svg'
 import iconoTerminar from '../../../compartido/ui/iconos/x.svg'
 import { comoTerminar, hoyDelLocal, periodoDe, textoDeTipo } from '../datosDeEmpleado'
+import ConfirmarBorrarAusencia from './ConfirmarBorrarAusencia'
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
 
-// La tarjeta "Ausencias" de P-23c (HU-14). El "Quitar" del Mockup pasa a "Terminar": el back no borra ausencias,
-// les pone `hasta` (ST-22). Terminar pone `hasta` en ayer, así el empleado entra desde hoy (opción A, Eze,
-// 2026-11-21). Una que empieza hoy o más adelante no se puede terminar: el back no acepta un `hasta` antes de
-// `desde`, y se dice en la fila.
+// Con artículo, para el título de la confirmación: "¿Borrar las vacaciones de Ana?".
+const CON_ARTICULO: Record<TipoAusencia, string> = {
+  VACACIONES: 'las vacaciones',
+  FRANCO: 'el franco',
+  BAJA_TEMPORAL: 'la baja temporal',
+}
+
+// La tarjeta "Ausencias" de P-23c (HU-14). El "Quitar" del Mockup se parte en dos (comoTerminar):
+// - Una que ya empezó lleva "Terminar": le pone `hasta` en ayer, así el empleado entra desde hoy (opción A, Eze,
+//   2026-11-21) y queda de cuándo a cuándo faltó (ST-22).
+// - Una que empieza hoy o más adelante lleva "Borrar", con confirmación: el back no acepta un `hasta` antes de
+//   `desde`, así que no se puede terminar (Eze, 2026-11-30, ST-41).
 export default function AusenciasDelEmpleado({
   empleado,
   soloLectura,
   deshabilitado,
   alPedirCarga,
   alTerminar,
+  alBorrar,
   alFallar,
 }: {
   empleado: EmpleadoDetalle
@@ -24,9 +41,12 @@ export default function AusenciasDelEmpleado({
   deshabilitado: boolean
   alPedirCarga: () => void // el diálogo va afuera del <form> del formulario
   alTerminar: () => void
-  alFallar: (texto: string) => void
+  alBorrar: () => void
+  alFallar: (texto: string, recargar: boolean) => void // recargar: el detalle que se ve quedó viejo
 }) {
   const [terminando, setTerminando] = useState<number | null>(null)
+  const [aBorrar, setABorrar] = useState<Ausencia | null>(null)
+  const [borrando, setBorrando] = useState(false)
   const hoy = hoyDelLocal()
 
   async function terminar(ausenciaId: number, hasta: string) {
@@ -36,9 +56,27 @@ export default function AusenciasDelEmpleado({
       await cambiarFinDeAusencia(empleado.id, ausenciaId, hasta)
       alTerminar()
     } catch (err) {
-      alFallar(textoDelError(err))
+      alFallar(textoDelError(err), false)
     } finally {
       setTerminando(null)
+    }
+  }
+
+  async function borrar(ausencia: Ausencia) {
+    if (borrando) return
+    setBorrando(true)
+    try {
+      await borrarAusencia(empleado.id, ausencia.id)
+      setABorrar(null)
+      alBorrar()
+    } catch (err) {
+      setABorrar(null)
+      // 409: ya empezó (pasó la medianoche con la pantalla abierta) o lo dieron de baja; 404: ya no está. En los
+      // dos casos lo que se ve quedó viejo y se vuelve a pedir el detalle.
+      const status = statusDe(err)
+      alFallar(textoDelError(err), status === 409 || status === 404)
+    } finally {
+      setBorrando(false)
     }
   }
 
@@ -56,9 +94,8 @@ export default function AusenciasDelEmpleado({
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="text-[15px]">{textoDeTipo(a.tipo)}</p>
                   <p className="text-[13px] text-secundario">{periodoDe(a)}</p>
-                  {!fin.puede && fin.motivo && !soloLectura && <p className="text-[12px]">{fin.motivo}</p>}
                 </div>
-                {fin.puede && !soloLectura && (
+                {fin.accion === 'terminar' && !soloLectura && (
                   <button
                     type="button"
                     disabled={terminando !== null || deshabilitado}
@@ -68,6 +105,18 @@ export default function AusenciasDelEmpleado({
                   >
                     <img src={iconoTerminar} alt="" width={18} height={18} />
                     {terminando === a.id ? 'Terminando…' : 'Terminar'}
+                  </button>
+                )}
+                {fin.accion === 'borrar' && !soloLectura && (
+                  <button
+                    type="button"
+                    disabled={terminando !== null || borrando || deshabilitado}
+                    onClick={() => setABorrar(a)}
+                    aria-label={`Borrar ${textoDeTipo(a.tipo).toLowerCase()}, ${periodoDe(a)}`}
+                    className={`flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] px-2 text-[14px] font-semibold disabled:opacity-[.38] ${foco}`}
+                  >
+                    <img src={iconoBorrar} alt="" width={18} height={18} />
+                    Borrar
                   </button>
                 )}
               </li>
@@ -88,8 +137,18 @@ export default function AusenciasDelEmpleado({
       )}
       <p className="text-[12px] leading-[1.4]">
         Vacaciones, franco o baja temporal, con vuelta opcional. Mientras dura, no aparece en el login ni cuenta como
-        mozo de turno. Terminarla deja que entre desde hoy.
+        mozo de turno. Terminarla deja que entre desde hoy; una que empieza hoy o más adelante se borra.
       </p>
+      {aBorrar && (
+        <ConfirmarBorrarAusencia
+          tipo={CON_ARTICULO[aBorrar.tipo]}
+          nombre={empleado.nombre}
+          periodo={periodoDe(aBorrar)}
+          borrando={borrando}
+          alVolver={() => setABorrar(null)}
+          alConfirmar={() => void borrar(aBorrar)}
+        />
+      )}
     </div>
   )
 }

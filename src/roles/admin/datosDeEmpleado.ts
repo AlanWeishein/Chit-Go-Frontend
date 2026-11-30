@@ -51,16 +51,14 @@ export function periodoDe(a: Ausencia): string {
 }
 
 // Terminar es poner `hasta` en ayer, así vuelve hoy (opción A de Eze, 2026-11-21). El back no deja un `hasta`
-// anterior a `desde` y no tiene DELETE: una ausencia que empieza hoy o más adelante no se puede terminar.
-export type FinDeAusencia =
-  | { puede: true; hasta: string }
-  | { puede: false; motivo: string | null } // null: ya terminó y no hace falta decir nada
+// anterior a `desde`, así que una que empieza hoy o más adelante no se termina: se borra (Eze, 2026-11-30, ST-41).
+// Una que ya terminó no lleva nada.
+export type FinDeAusencia = { accion: 'terminar'; hasta: string } | { accion: 'borrar' } | { accion: 'ninguna' }
 
 export function comoTerminar(a: Ausencia, hoy: string): FinDeAusencia {
-  if (a.hasta !== null && a.hasta < hoy) return { puede: false, motivo: null }
-  if (a.desde < hoy) return { puede: true, hasta: diaAnterior(hoy) }
-  if (a.desde === hoy) return { puede: false, motivo: 'Empezó hoy: se puede terminar desde mañana.' }
-  return { puede: false, motivo: 'Todavía no empezó, y por ahora no se puede sacar.' }
+  if (a.hasta !== null && a.hasta < hoy) return { accion: 'ninguna' }
+  if (a.desde < hoy) return { accion: 'terminar', hasta: diaAnterior(hoy) }
+  return { accion: 'borrar' }
 }
 
 // Las de la contraseña del mozo, como en /auth/credencial: de 8 a 64 caracteres y hasta 72 bytes (BCrypt usa solo

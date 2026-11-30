@@ -1,10 +1,14 @@
 // El marco de todas las pantallas del Admin (escritorio, 1280 × 800): el menú lateral del Mockup (P-14, P-10c) y,
-// a la derecha, la pantalla de cada ruta. El padding de la derecha lo pone cada pantalla.
+// a la derecha, la pantalla de cada ruta. El padding de la derecha lo pone cada pantalla. Arriba de la pantalla va
+// la barra de mesas sin mozo (HU-14), en vivo por el topic `alertas`; el Gerente/Dueño no tiene local y no la ve.
 import { useRef, useState, type MouseEvent } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useSesion } from '../../../compartido/sesion/SesionContext'
 import { nombreDelRol } from '../../../compartido/sesion/rutas'
+import BarraMesasSinMozo from '../../../compartido/ui/BarraMesasSinMozo'
 import iconoSalir from '../../../compartido/ui/iconos/logout.svg'
+import { ContextoMesasSinMozo, useMesasSinMozo } from '../../../compartido/ui/mesasSinMozo'
+import { useEnVivo } from '../../../compartido/ws/useEnVivo'
 import { ContextoGuardia, type Guardia } from '../guardiaDeSalida'
 import { seccionesAdmin } from '../secciones'
 
@@ -29,6 +33,10 @@ export default function MarcoAdmin() {
   const [saliendo, setSaliendo] = useState(false)
   // La pantalla abierta puede frenar la salida si tiene algo sin guardar (ver guardiaDeSalida.ts).
   const guardia = useRef<Guardia | null>(null)
+  // Ninguna pantalla del Admin usa otra conexión en vivo, así que la del marco es solo de las alertas. Sin local
+  // (Gerente/Dueño) useEnVivo no se conecta y el hook no pide nada.
+  const mesasSinMozo = useMesasSinMozo(sesion?.local?.id)
+  useEnVivo(sesion?.local?.id, ['alertas'], mesasSinMozo.recargar)
 
   if (!sesion) return null
 
@@ -96,11 +104,17 @@ export default function MarcoAdmin() {
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto print:overflow-visible">
-        <ContextoGuardia.Provider value={guardia}>
-          <Outlet />
-        </ContextoGuardia.Provider>
-      </main>
+      {/* La barra va arriba y afuera del main, así no se va al bajar en la pantalla. */}
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        <BarraMesasSinMozo mesas={mesasSinMozo.mesas} />
+        <main className="min-h-0 flex-1 overflow-y-auto print:overflow-visible">
+          <ContextoGuardia.Provider value={guardia}>
+            <ContextoMesasSinMozo.Provider value={mesasSinMozo.recargar}>
+              <Outlet />
+            </ContextoMesasSinMozo.Provider>
+          </ContextoGuardia.Provider>
+        </main>
+      </div>
     </div>
   )
 }

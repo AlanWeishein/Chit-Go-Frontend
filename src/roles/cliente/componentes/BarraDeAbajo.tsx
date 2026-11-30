@@ -4,6 +4,7 @@ import iconoCampana22 from '../../../compartido/ui/iconos/bell.svg'
 import iconoCampana20 from '../../../compartido/ui/iconos/bell-20.svg'
 import iconoCheck from '../../../compartido/ui/iconos/check-22.svg'
 import iconoCheckBlanco from '../../../compartido/ui/iconos/check-blanco.svg'
+import { cuentaYaCerrada } from '../useEntradaMesa'
 
 type Llamado = 'libre' | 'llamando' | 'avisado' | 'no-se-pudo'
 
@@ -12,7 +13,16 @@ const DURACION_AVISO_MS = 5000
 // La barra fija de abajo del cliente: "Llamar al mozo" a la izquierda y, si la pantalla tiene una,
 // su acción principal a la derecha (children). Sin acción, "Llamar al mozo" ocupa todo el ancho (P-01b).
 // Cuenta solo lo que se dibuja: un hijo condicional que da false, null o undefined no es una acción.
-export default function BarraDeAbajo({ tokenSesion, children }: { tokenSesion: string; children?: ReactNode }) {
+// onCuentaCerrada: el 409 del llamado también puede ser que Caja ya cerró la cuenta (ST-41).
+export default function BarraDeAbajo({
+  tokenSesion,
+  onCuentaCerrada,
+  children,
+}: {
+  tokenSesion: string
+  onCuentaCerrada?: () => void
+  children?: ReactNode
+}) {
   const [llamado, setLlamado] = useState<Llamado>('libre')
 
   // P-01e: el mensaje y "Mozo avisado" se van solos. El error queda hasta el próximo intento.
@@ -22,7 +32,8 @@ export default function BarraDeAbajo({ tokenSesion, children }: { tokenSesion: s
     return () => clearTimeout(t)
   }, [llamado])
 
-  // Lo puede usar también el modo lectura (13/10). Un 409 es un llamado que el mozo todavía no atendió.
+  // Lo puede usar también el modo lectura (13/10). Un 409 es un llamado que el mozo todavía no atendió, o la cuenta
+  // cerrada: el status no los distingue y el texto no se compara, así que se pregunta el estado de la cuenta.
   async function llamar() {
     if (llamado === 'llamando') return
     setLlamado('llamando')
@@ -30,7 +41,11 @@ export default function BarraDeAbajo({ tokenSesion, children }: { tokenSesion: s
       await llamarAlMozo(tokenSesion)
       setLlamado('avisado')
     } catch (err) {
-      setLlamado(traducirError(err).motivo === 'mozo-ya-avisado' ? 'avisado' : 'no-se-pudo')
+      if (traducirError(err).motivo !== 'mozo-ya-avisado') setLlamado('no-se-pudo')
+      else if (onCuentaCerrada !== undefined && (await cuentaYaCerrada(tokenSesion))) {
+        setLlamado('libre')
+        onCuentaCerrada()
+      } else setLlamado('avisado')
     }
   }
 
