@@ -2,14 +2,17 @@ import { Link } from 'react-router-dom'
 
 // El encabezado de P-01 (iniciador) y P-01b (modo lectura). La marca va en Fraunces, como en los logins.
 // Con rutaCuenta (el iniciador ya mandó pedidos), debajo de la marca va "Mi cuenta", que lleva a P-03
-// también cuando el carrito tiene platos y la barra muestra "Ver mi pedido".
+// también cuando el carrito tiene platos y la barra muestra "Ver mi pedido". Con cerrada (Caja cerró la cuenta,
+// ST-41) va en modo lectura, y el subtítulo no dice que la cuenta está abierta.
 export default function EncabezadoMesa({
   numero,
   esIniciador,
+  cerrada = false,
   rutaCuenta,
 }: {
   numero: string
   esIniciador: boolean
+  cerrada?: boolean
   rutaCuenta?: string
 }) {
   return (
@@ -23,7 +26,9 @@ export default function EncabezadoMesa({
           <p className="text-[13px] text-secundario">
             {esIniciador
               ? 'La cuenta la abriste vos: podés pedir'
-              : 'Solo lectura · esta mesa ya tiene una cuenta abierta'}
+              : cerrada
+                ? 'Solo lectura · la cuenta se cerró'
+                : 'Solo lectura · esta mesa ya tiene una cuenta abierta'}
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end">

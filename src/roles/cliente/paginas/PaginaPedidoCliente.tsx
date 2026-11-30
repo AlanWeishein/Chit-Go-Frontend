@@ -7,6 +7,7 @@ import {
   type FalloCliente,
 } from '../../../compartido/api/cliente'
 import type { ItemCarrito } from '../../../compartido/tipos/carrito'
+import type { Carta } from '../../../compartido/tipos/menu'
 import iconoAviso from '../../../compartido/ui/iconos/alert.svg'
 import iconoVolver from '../../../compartido/ui/iconos/arrow-l.svg'
 import iconoInfo from '../../../compartido/ui/iconos/info.svg'
@@ -18,7 +19,7 @@ import PantallaDeEntrada from '../componentes/PantallaDeEntrada'
 import type { EstadoVuelta } from './PaginaCuentaCliente'
 import { cantidadDePlatos, precio } from '../formato'
 import { useCarrito } from '../useCarrito'
-import { useEntradaMesa } from '../useEntradaMesa'
+import { cuentaYaCerrada, useEntradaMesa } from '../useEntradaMesa'
 
 // El aviso de arriba. Con noDisponibles es P-02b: se va solo cuando el cliente saca esos platos.
 type Aviso = { texto: string; noDisponibles: number[] }
@@ -36,27 +37,54 @@ function textoDelFallo(fallo: FalloCliente): string {
   }
 }
 
+const idsDe = (carta: Carta) => new Set(carta.categorias.flatMap((c) => c.platos.map((p) => p.id)))
+
 // El 409 del pedido es la cuenta cerrada o un plato que ya no está, y el status no los distingue. En vez de
 // leer el detail, se vuelve a pedir la carta: los platos del carrito que ya no vienen son los que no están.
 async function platosQueYaNoEstan(tokenQR: string, items: ItemCarrito[]): Promise<number[]> {
   try {
-    const carta = await obtenerCarta(tokenQR)
-    const enCarta = new Set(carta.categorias.flatMap((c) => c.platos.map((p) => p.id)))
+    const enCarta = idsDe(await obtenerCarta(tokenQR))
     return items.filter((i) => !enCarta.has(i.producto.id)).map((i) => i.producto.id)
   } catch {
     return []
   }
 }
 
-// P-02 (el carrito) y P-02b (un plato ya no está). Solo para el iniciador: en modo lectura vuelve a la carta.
+// P-02b al entrar, sin 409 de por medio (ST-41): el plato se apagó mientras el cliente miraba la carta. Es el
+// mismo texto que manda el back al rechazar el pedido.
+function textoDeApagados(items: ItemCarrito[]): string {
+  return items.length === 1
+    ? `"${items[0].producto.nombre}" ya no está disponible. Sacalo del carrito para seguir.`
+    : 'Algunos platos de tu pedido ya no están disponibles. Sacalos del carrito para seguir.'
+}
+
+// P-02 (el carrito) y P-02b (un plato ya no está). Solo para el iniciador: en modo lectura, o con la cuenta cerrada
+// por Caja, vuelve a la carta.
 export default function PaginaPedidoCliente() {
   const { token = '' } = useParams<{ token: string }>()
   const navigate = useNavigate()
-  const { entrada, reintentar } = useEntradaMesa(token)
+  const { entrada, reintentar, cuentaCerrada, marcarCuentaCerrada } = useEntradaMesa(token)
   const sesion = entrada.estado === 'lista' ? entrada.sesion : null
-  const carrito = useCarrito(token, sesion?.tokenSesion ?? null)
+  const tokenSesion = sesion?.tokenSesion ?? null
+  const carrito = useCarrito(token, tokenSesion)
   const [enviando, setEnviando] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
+
+  // Los platos que hoy están en la carta, para marcar al entrar los del carrito que se apagaron (P-02b).
+  // P-02 no escucha el WebSocket: un plato que se apaga estando acá aparece con el 409 al enviar.
+  const [idsEnCarta, setIdsEnCarta] = useState<Set<number> | null>(null)
+  useEffect(() => {
+    if (tokenSesion === null) return
+    let activo = true
+    obtenerCarta(token)
+      .then((carta) => {
+        if (activo) setIdsEnCarta(idsDe(carta))
+      })
+      .catch(() => {})
+    return () => {
+      activo = false
+    }
+  }, [token, tokenSesion])
 
   // El router no vuelve arriba al cambiar de pantalla: P-02 arranca desde el encabezado, no donde quedó la carta.
   useEffect(() => {
@@ -71,12 +99,15 @@ export default function PaginaPedidoCliente() {
   const rutaCarta = `/mesa/${encodeURIComponent(token)}`
 
   if (entrada.estado !== 'lista') return <PantallaDeEntrada entrada={entrada} onReintentar={reintentar} />
-  if (!entrada.sesion.esIniciador) return <Navigate to={rutaCarta} replace />
+  if (!entrada.sesion.esIniciador || cuentaCerrada) return <Navigate to={rutaCarta} replace />
 
   const { numero, sesion: sesionLista } = entrada
   const { items } = carrito
-  const bloqueados = aviso === null ? [] : items.filter((i) => aviso.noDisponibles.includes(i.producto.id))
-  const avisoVisible = aviso !== null && (aviso.noDisponibles.length === 0 || bloqueados.length > 0)
+  const delAviso = aviso === null ? [] : items.filter((i) => aviso.noDisponibles.includes(i.producto.id))
+  const avisoVisible = aviso !== null && (aviso.noDisponibles.length === 0 || delAviso.length > 0)
+  const apagados = idsEnCarta === null ? [] : items.filter((i) => !idsEnCarta.has(i.producto.id))
+  const bloqueados = [...new Set([...delAviso, ...apagados])]
+  const textoAviso = avisoVisible ? aviso.texto : apagados.length > 0 ? textoDeApagados(apagados) : null
 
   async function enviar() {
     if (enviando || bloqueados.length > 0) return
@@ -99,6 +130,11 @@ export default function PaginaPedidoCliente() {
       navigate(`${rutaCarta}/cuenta`, { replace: true, state: { pedidoEnviado: true } satisfies EstadoVuelta })
     } catch (err) {
       const fallo = traducirError(err)
+      // Si Caja cerró la cuenta, la carta pasa a modo lectura con su aviso y el carrito se borra.
+      if (fallo.motivo === 'pedido-en-conflicto' && (await cuentaYaCerrada(sesionLista.tokenSesion))) {
+        marcarCuentaCerrada()
+        return
+      }
       const noDisponibles =
         fallo.motivo === 'pedido-en-conflicto' ? await platosQueYaNoEstan(token, pedido.items) : []
       setAviso({ texto: textoDelFallo(fallo), noDisponibles })
@@ -123,13 +159,13 @@ export default function PaginaPedidoCliente() {
         </header>
 
         <main className="flex flex-col gap-[18px] px-6 pt-2">
-          {avisoVisible ? (
+          {textoAviso !== null ? (
             <p
               role="alert"
               className="flex items-start gap-3 rounded-[14px] border-[1.5px] border-primario bg-tarjeta p-3.5 text-[13px] leading-[1.4] text-texto"
             >
               <img src={iconoAviso} alt="" width={20} height={20} className="shrink-0" />
-              {aviso.texto}
+              {textoAviso}
             </p>
           ) : (
             items.length > 0 && (
@@ -167,7 +203,7 @@ export default function PaginaPedidoCliente() {
         </main>
       </div>
 
-      <BarraDeAbajo tokenSesion={sesionLista.tokenSesion}>
+      <BarraDeAbajo tokenSesion={sesionLista.tokenSesion} onCuentaCerrada={marcarCuentaCerrada}>
         {items.length > 0 && (
           <button
             type="button"

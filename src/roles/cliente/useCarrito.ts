@@ -46,6 +46,15 @@ function guardar(tokenQR: string, carrito: CarritoGuardado) {
   }
 }
 
+// Cuando Caja cierra la cuenta (ST-41): el carrito de esa mesa ya no se puede mandar.
+export function borrarCarritoGuardado(tokenQR: string) {
+  try {
+    localStorage.removeItem(PREFIJO + tokenQR)
+  } catch {
+    /* sin storage: no había nada guardado */
+  }
+}
+
 // randomUUID existe solo en contextos seguros (HTTPS o localhost). Por http con la IP de la compu se arma
 // un UUID v4 con getRandomValues, que sí está.
 function nuevaClave(): string {

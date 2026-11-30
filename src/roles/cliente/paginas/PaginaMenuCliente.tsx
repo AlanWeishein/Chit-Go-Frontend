@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Carta } from '../../../compartido/tipos/menu';
 import { obtenerCarta, obtenerEstadoDeSesion, traducirError } from '../../../compartido/api/cliente';
+import iconoAviso from '../../../compartido/ui/iconos/alert.svg';
 import iconoBolsa from '../../../compartido/ui/iconos/bag.svg';
 import iconoInfo from '../../../compartido/ui/iconos/info.svg';
 import iconoCuenta from '../../../compartido/ui/iconos/receipt-blanco.svg';
@@ -14,6 +15,7 @@ import { FilaPlato, PlatoDestacado } from '../componentes/Platos';
 import SinPlatos from '../componentes/SinPlatos';
 import { cantidadDePlatos, precio } from '../formato';
 import { useCarrito } from '../useCarrito';
+import { useCartaEnVivo } from '../useCartaEnVivo';
 import { useEntradaMesa } from '../useEntradaMesa';
 
 // La carta no trae la lista de etiquetas: los chips salen de las que tienen los platos de la carta sin filtrar.
@@ -23,9 +25,11 @@ function etiquetasDe(carta: Carta): string[] {
 }
 
 // P-01 (iniciador), P-01b (modo lectura), P-01c (sin platos con esas etiquetas) y P-01e (mozo avisado).
+// En vivo (ST-41): un plato que se apaga o se prende cambia la carta sin recargar, y si Caja cierra la cuenta pasa a
+// modo lectura con el aviso, también para el iniciador.
 export const PaginaMenuCliente: React.FC = () => {
   const { token = '' } = useParams<{ token: string }>();
-  const { entrada, reintentar, mesaInexistente } = useEntradaMesa(token);
+  const { entrada, reintentar, mesaInexistente, cuentaCerrada, marcarCuentaCerrada } = useEntradaMesa(token);
   const [carta, setCarta] = useState<Carta | null>(null);
   const [errorCarta, setErrorCarta] = useState(false);
   const [intentoCarta, setIntentoCarta] = useState(0);
@@ -37,24 +41,42 @@ export const PaginaMenuCliente: React.FC = () => {
   const carrito = useCarrito(token, entrada.estado === 'lista' ? entrada.sesion.tokenSesion : null);
 
   const mesaLista = entrada.estado === 'lista';
-  const tokenIniciador = entrada.estado === 'lista' && entrada.sesion.esIniciador ? entrada.sesion.tokenSesion : null;
+  const tokenSesion = entrada.estado === 'lista' ? entrada.sesion.tokenSesion : null;
+  // Con la cuenta cerrada no queda nada que escuchar ni que preguntar: la carta se queda como está.
+  const tokenEnVivo = cuentaCerrada ? null : tokenSesion;
 
   // Si el iniciador ya mandó pedidos, la carta lleva a "Mi cuenta" (P-03). Si no se puede saber, no se muestra.
+  // El mismo estado dice si la cuenta se cerró: se mira al entrar y en cada reconexión, por si el aviso se perdió
+  // durante un corte. Lo puede pedir también el lector.
   const [cuenta, setCuenta] = useState<{ pedidos: number; total: number } | null>(null);
-  useEffect(() => {
-    if (tokenIniciador === null) return;
-    let activo = true;
-    obtenerEstadoDeSesion(tokenIniciador)
-      .then((e) => {
-        if (activo && e.pedidos.length > 0) setCuenta({ pedidos: e.pedidos.length, total: e.total });
-      })
-      .catch(() => {});
-    return () => {
-      activo = false;
-    };
-  }, [tokenIniciador]);
+  const revisarCuenta = useCallback(async () => {
+    if (tokenSesion === null) return;
+    try {
+      const e = await obtenerEstadoDeSesion(tokenSesion);
+      if (e.cuentaEstado === 'CERRADA') marcarCuentaCerrada();
+      else if (e.esIniciador && e.pedidos.length > 0) setCuenta({ pedidos: e.pedidos.length, total: e.total });
+    } catch {
+      /* sin "Mi cuenta": se vuelve a mirar en la próxima conexión */
+    }
+  }, [tokenSesion, marcarCuentaCerrada]);
 
-  // La carta va aparte de la entrada: si falla, "Reintentar" la vuelve a pedir sin abrir otra sesión.
+  useEffect(() => {
+    if (tokenEnVivo !== null) void revisarCuenta();
+  }, [tokenEnVivo, revisarCuenta]);
+
+  // Cada aviso de un plato vuelve a pedir la carta entera con los filtros puestos: no se arma sumando eventos.
+  const recargarCarta = () => setIntentoCarta((n) => n + 1);
+  const conexion = useCartaEnVivo(tokenEnVivo, {
+    alConectar: () => {
+      recargarCarta();
+      void revisarCuenta();
+    },
+    alCambiarUnPlato: recargarCarta,
+    alCerrarseLaCuenta: marcarCuentaCerrada,
+  });
+
+  // La carta va aparte de la entrada: si falla, "Reintentar" la vuelve a pedir sin abrir otra sesión. Los avisos
+  // del WebSocket la vuelven a pedir por el mismo camino.
   // Mientras llega la carta filtrada se sigue viendo la anterior, así la pantalla no salta.
   useEffect(() => {
     if (!mesaLista) return;
@@ -82,7 +104,8 @@ export const PaginaMenuCliente: React.FC = () => {
 
   const { numero, sesion } = entrada;
   const rutaCuenta = `/mesa/${encodeURIComponent(token)}/cuenta`;
-  const onAgregar = sesion.esIniciador ? carrito.agregar : undefined;
+  const puedePedir = sesion.esIniciador && !cuentaCerrada;
+  const onAgregar = puedePedir ? carrito.agregar : undefined;
   const { platos: platosEnCarrito, total } = carrito;
 
   // Si el filtro deja sin platos a la categoría elegida, el back no la manda: se pasa a la primera.
@@ -139,11 +162,26 @@ export const PaginaMenuCliente: React.FC = () => {
       <div className="mx-auto max-w-lg pb-36">
         <EncabezadoMesa
           numero={numero}
-          esIniciador={sesion.esIniciador}
-          rutaCuenta={cuenta !== null ? rutaCuenta : undefined}
+          esIniciador={puedePedir}
+          cerrada={cuentaCerrada}
+          rutaCuenta={puedePedir && cuenta !== null ? rutaCuenta : undefined}
         />
         <main className="flex flex-col gap-5 px-6 pt-2">
-          {!sesion.esIniciador && (
+          <div aria-live="polite" className="contents">
+            {!cuentaCerrada && conexion === 'reconectando' && (
+              <p className="text-[13px] text-secundario">Reconectando… la carta puede no estar al día.</p>
+            )}
+          </div>
+          {cuentaCerrada && (
+            <p
+              role="status"
+              className="flex items-start gap-3 rounded-[14px] border-[1.5px] border-primario bg-tarjeta p-3.5 text-[13px] leading-[1.4] text-texto"
+            >
+              <img src={iconoAviso} alt="" width={20} height={20} className="shrink-0" />
+              La cuenta se cerró. Para volver a pedir, escaneá el QR de nuevo.
+            </p>
+          )}
+          {!sesion.esIniciador && !cuentaCerrada && (
             <p className="flex items-start gap-3 rounded-[14px] bg-linea p-3.5 text-[13px] text-texto">
               <img src={iconoInfo} alt="" width={20} height={20} className="shrink-0" />
               Esta mesa ya tiene una cuenta abierta: el pedido lo hace quien escaneó primero. Podés mirar el menú y
@@ -155,33 +193,36 @@ export const PaginaMenuCliente: React.FC = () => {
         </main>
       </div>
 
-      <BarraDeAbajo tokenSesion={sesion.tokenSesion}>
-        {/* Con algo en el carrito va "Ver mi pedido"; con el carrito vacío y pedidos mandados, "Mi cuenta". */}
-        {sesion.esIniciador && platosEnCarrito === 0 && cuenta !== null && (
-          <Link
-            to={rutaCuenta}
-            className="flex h-[60px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px]"
-          >
-            <img src={iconoCuenta} alt="" width={20} height={20} />
-            <span className="flex flex-col whitespace-nowrap">
-              <span className="text-[15px] font-semibold text-texto-boton">Mi cuenta</span>
-              <span className="text-[13px] text-linea">Total {precio(cuenta.total)}</span>
-            </span>
-          </Link>
-        )}
-        {sesion.esIniciador && platosEnCarrito > 0 && (
-          <Link
-            to={`/mesa/${encodeURIComponent(token)}/pedido`}
-            className="flex h-[60px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px]"
-          >
-            <img src={iconoBolsa} alt="" width={20} height={20} />
-            <span className="flex flex-col whitespace-nowrap">
-              <span className="text-[15px] font-semibold text-texto-boton">Ver mi pedido ({platosEnCarrito})</span>
-              <span className="text-[13px] text-linea">{precio(total)}</span>
-            </span>
-          </Link>
-        )}
-      </BarraDeAbajo>
+      {/* Con la cuenta cerrada no hay barra: el back rechaza pedir y llamar al mozo con un 409. */}
+      {!cuentaCerrada && (
+        <BarraDeAbajo tokenSesion={sesion.tokenSesion} onCuentaCerrada={marcarCuentaCerrada}>
+          {/* Con algo en el carrito va "Ver mi pedido"; con el carrito vacío y pedidos mandados, "Mi cuenta". */}
+          {sesion.esIniciador && platosEnCarrito === 0 && cuenta !== null && (
+            <Link
+              to={rutaCuenta}
+              className="flex h-[60px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px]"
+            >
+              <img src={iconoCuenta} alt="" width={20} height={20} />
+              <span className="flex flex-col whitespace-nowrap">
+                <span className="text-[15px] font-semibold text-texto-boton">Mi cuenta</span>
+                <span className="text-[13px] text-linea">Total {precio(cuenta.total)}</span>
+              </span>
+            </Link>
+          )}
+          {sesion.esIniciador && platosEnCarrito > 0 && (
+            <Link
+              to={`/mesa/${encodeURIComponent(token)}/pedido`}
+              className="flex h-[60px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px]"
+            >
+              <img src={iconoBolsa} alt="" width={20} height={20} />
+              <span className="flex flex-col whitespace-nowrap">
+                <span className="text-[15px] font-semibold text-texto-boton">Ver mi pedido ({platosEnCarrito})</span>
+                <span className="text-[13px] text-linea">{precio(total)}</span>
+              </span>
+            </Link>
+          )}
+        </BarraDeAbajo>
+      )}
     </div>
   );
 };
