@@ -112,10 +112,16 @@ export function cargarAusencia(id: number, datos: { tipo: TipoAusencia; desde: s
   return api<Ausencia>(`${base(id)}/ausencias`, { method: 'POST', body: JSON.stringify(datos) })
 }
 
-// No hay DELETE: terminarla es ponerle `hasta`, así queda de cuándo a cuándo faltó. `hasta` no puede ser anterior
-// a `desde`, así que una ausencia que todavía no empezó no se puede sacar.
+// Una que ya empezó se termina poniéndole `hasta`, así queda de cuándo a cuándo faltó. `hasta` no puede ser
+// anterior a `desde`: una que empieza hoy o más adelante no se termina, se borra (borrarAusencia).
 export function cambiarFinDeAusencia(id: number, ausenciaId: number, hasta: string) {
   return api<Ausencia>(`${base(id)}/ausencias/${ausenciaId}`, { method: 'PATCH', body: JSON.stringify({ hasta }) })
+}
+
+// Solo una que empieza hoy o más adelante, con el "hoy" del local (ST-41). Una que ya empezó da 409 "La ausencia ya
+// empezó: se termina, no se borra". Queda en la auditoría como BORRAR_AUSENCIA. 204 sin cuerpo.
+export function borrarAusencia(id: number, ausenciaId: number) {
+  return api<void>(`${base(id)}/ausencias/${ausenciaId}`, { method: 'DELETE' })
 }
 
 // Baja lógica: el empleado no entra más y sigue en la lista, de solo lectura. Darlo de baja dos veces responde lo

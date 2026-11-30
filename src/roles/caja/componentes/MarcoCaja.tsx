@@ -1,15 +1,19 @@
 // El marco de todas las pantallas de Caja (tablet, 1024 × 768): el menú lateral de P-08 y, a la derecha, la
 // pantalla de cada ruta. El padding de la derecha lo pone cada pantalla.
-// También trae la cola de aprobación: la usan el contador del menú y la pantalla de Aprobación.
-import { useState } from 'react'
+// También trae la cola de aprobación (la usan el contador del menú y la pantalla de Aprobación) y, arriba de la
+// pantalla, la barra de mesas sin mozo (HU-14). Las dos se actualizan por la única conexión en vivo de Caja.
+import { useCallback, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useSesion } from '../../../compartido/sesion/SesionContext'
+import BarraMesasSinMozo from '../../../compartido/ui/BarraMesasSinMozo'
 import iconoDisponibilidad from '../../../compartido/ui/iconos/box.svg'
 import iconoAprobacion from '../../../compartido/ui/iconos/check-18.svg'
 import iconoAprobados from '../../../compartido/ui/iconos/chef-18.svg'
 import iconoSalir from '../../../compartido/ui/iconos/logout.svg'
 import iconoCuentas from '../../../compartido/ui/iconos/receipt.svg'
 import iconoUsuarios from '../../../compartido/ui/iconos/users.svg'
+import { useMesasSinMozo } from '../../../compartido/ui/mesasSinMozo'
+import { useEnVivo } from '../../../compartido/ws/useEnVivo'
 import type { DatosCaja } from '../datosCaja'
 import { useColaDeAprobacion } from '../useColaDeAprobacion'
 
@@ -38,7 +42,22 @@ function IconoDeSeccion({ src, activo }: { src: string; activo: boolean }) {
 export default function MarcoCaja() {
   const { sesion, cerrar } = useSesion()
   const [saliendo, setSaliendo] = useState(false)
-  const cola = useColaDeAprobacion(sesion?.local?.id)
+  const localId = sesion?.local?.id
+  const cola = useColaDeAprobacion()
+  const mesasSinMozo = useMesasSinMozo(localId)
+  const { recargar: recargarCola } = cola
+  const { recargar: recargarMesas } = mesasSinMozo
+
+  // Un evento de pedidos no recalcula las mesas sin mozo (el back pregunta mesa por mesa), y una alerta no vuelve a
+  // pedir la cola. Al conectar y al reconectar llega sin topic y se piden las dos.
+  const recargar = useCallback(
+    (topic?: string) => {
+      if (topic !== 'alertas') recargarCola()
+      if (topic !== 'caja/pedidos') recargarMesas()
+    },
+    [recargarCola, recargarMesas],
+  )
+  useEnVivo(localId, ['caja/pedidos', 'alertas'], recargar)
 
   if (!sesion) return null
 
@@ -113,9 +132,13 @@ export default function MarcoCaja() {
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto print:overflow-visible">
-        <Outlet context={{ cola } satisfies DatosCaja} />
-      </main>
+      {/* La barra va arriba y afuera del main, así no se va al bajar en la pantalla. */}
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        <BarraMesasSinMozo mesas={mesasSinMozo.mesas} />
+        <main className="min-h-0 flex-1 overflow-y-auto print:overflow-visible">
+          <Outlet context={{ cola } satisfies DatosCaja} />
+        </main>
+      </div>
     </div>
   )
 }

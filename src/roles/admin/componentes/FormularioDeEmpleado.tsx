@@ -28,6 +28,7 @@ import iconoGenerar from '../../../compartido/ui/iconos/refresh.svg'
 import iconoMozo from '../../../compartido/ui/iconos/user.svg'
 import iconoCancelar from '../../../compartido/ui/iconos/x.svg'
 import AvisoDeFallo from '../../acceso/componentes/AvisoDeFallo'
+import { useRecargarMesasSinMozo } from '../../../compartido/ui/mesasSinMozo'
 import { useGuardiaDeSalida } from '../guardiaDeSalida'
 import { ROL, resumenDeTurnos } from '../turnos'
 import {
@@ -170,6 +171,10 @@ function Campos({ datos }: { datos: Datos }) {
   // `empleado` es lo que tiene el back; los campos, lo que se ve. Se actualiza con cada respuesta.
   const [empleado, setEmpleado] = useState(datos.empleado)
   const esAlta = empleado === null
+  // Las mesas, el turno y las ausencias de un mozo cambian qué mesas quedan sin mozo: después de cada cambio, la
+  // barra del marco se vuelve a pedir (ST-41), porque el back avisa por `alertas` solo al empezar los turnos y al
+  // abrir una cuenta.
+  const recargarMesasSinMozo = useRecargarMesasSinMozo()
   const soloLectura = empleado !== null && !empleado.activo
 
   const [nombre, setNombre] = useState(empleado?.nombre ?? '')
@@ -316,6 +321,7 @@ function Campos({ datos }: { datos: Datos }) {
     } finally {
       guardandoRef.current = false
       setGuardando(false)
+      recargarMesasSinMozo() // aunque haya fallado a medias, algo pudo haberse guardado
     }
   }
 
@@ -776,6 +782,7 @@ function Campos({ datos }: { datos: Datos }) {
                 alPedirCarga={() => setDialogo('ausencia')}
                 alTerminar={() => {
                   setAviso(null)
+                  recargarMesasSinMozo()
                   // Si otra ausencia también cubre hoy, sigue sin entrar: lo dice el detalle que manda el back.
                   void recargar().then((actualizado) =>
                     setExito(
@@ -785,9 +792,22 @@ function Campos({ datos }: { datos: Datos }) {
                     ),
                   )
                 }}
-                alFallar={(texto) => {
+                alBorrar={() => {
+                  setAviso(null)
+                  recargarMesasSinMozo()
+                  // Como al terminar: si otra ausencia también cubre hoy, sigue sin entrar.
+                  void recargar().then((actualizado) =>
+                    setExito(
+                      actualizado?.ausenciaVigente
+                        ? 'Se borró la ausencia, pero hoy tiene otra: sigue sin poder entrar.'
+                        : 'Se borró la ausencia.',
+                    ),
+                  )
+                }}
+                alFallar={(texto, volverAPedir) => {
                   setExito(null)
                   setAviso(texto)
+                  if (volverAPedir) void recargar()
                 }}
               />
             )}
@@ -848,6 +868,7 @@ function Campos({ datos }: { datos: Datos }) {
             setAviso(null)
             setExito('Se cargó la ausencia.')
             void recargar()
+            recargarMesasSinMozo()
           }}
         />
       )}

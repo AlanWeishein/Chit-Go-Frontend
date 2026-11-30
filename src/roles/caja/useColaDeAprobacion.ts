@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { listarPorAprobar, type PedidoPorAprobar } from '../../compartido/api/caja'
 import { textoDelError } from '../../compartido/api/errores'
-import { useEnVivo } from '../../compartido/ws/useEnVivo'
 
 export interface ColaDeAprobacion {
   pedidos: PedidoPorAprobar[] // del más viejo al más nuevo
@@ -12,8 +11,10 @@ export interface ColaDeAprobacion {
 }
 
 // La cola de aprobación de Caja (P-08). La pide MarcoCaja y no la página: el contador del menú la necesita en
-// todas las pantallas de Caja, y conexion.ts admite un solo useEnVivo a la vez.
-export function useColaDeAprobacion(localId: number | undefined): ColaDeAprobacion {
+// todas las pantallas de Caja. La conexión en vivo también es del marco, que comparte su único useEnVivo con la
+// barra de mesas sin mozo (conexion.ts admite uno a la vez): recargar() se llama al conectar, al reconectar y con
+// cada evento de caja/pedidos. La pantalla de Aprobación la vuelve a pedir cada vez que se entra.
+export function useColaDeAprobacion(): ColaDeAprobacion {
   const [pedidos, setPedidos] = useState<PedidoPorAprobar[]>([])
   const [recibidaEn, setRecibidaEn] = useState(0)
   const [cargando, setCargando] = useState(true)
@@ -37,10 +38,6 @@ export function useColaDeAprobacion(localId: number | undefined): ColaDeAprobaci
         if (este === ultimoPedido.current) setCargando(false)
       })
   }, [])
-
-  // useEnVivo la pide al conectar, al reconectar y con cada evento de caja/pedidos. La pantalla de Aprobación
-  // la vuelve a pedir cada vez que se entra.
-  useEnVivo(localId, ['caja/pedidos'], recargar)
 
   return { pedidos, recibidaEn, cargando, error, recargar }
 }
