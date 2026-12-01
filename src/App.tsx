@@ -93,8 +93,6 @@ export default function App() {
         <Route path="pedidos" element={<ColaAprobacion />} />
         {/* Cuentas por cobrar y cierre (P-09, HU-10) */}
         <Route path="cuentas" element={<CierreCuentaPage />} />
-        {/* Disponibilidad rápida (P-10, HU-09) */}
-        <Route path="disponibilidad" element={<DisponibilidadRapida />} />
         {/* Pedidos aprobados: priorizar y cancelar (P-36, HU-08) */}
         <Route path="aprobados" element={<PedidosAprobados />} />
       </Route>
@@ -144,14 +142,14 @@ export default function App() {
         {/* Los Admins del local, con el alta en la misma pantalla (P-19, HU-16). Solo el Gerente/Dueño. */}
         <Route path="administradores" element={<SoloPara roles={SOLO_GERENTE}><AdministradoresAdmin /></SoloPara>} />
 
-        {/* Disponibilidad rápida del Admin (P-10c, HU-09). El padding extra lleva los 24 px de la pantalla de
-            Caja a los 32 × 28 del Mockup del Admin. */}
+        {/* Disponibilidad rápida del Admin (P-10c, HU-09). El padding extra lleva los 24 px de la tabla a los
+            32 × 28 del Mockup del Admin. Desde la ST-38 la disponibilidad es de Cocina, en su panel. */}
         <Route
           path="disponibilidad"
           element={
             <SoloPara roles={SOLO_ADMIN}>
               <div className="min-h-full px-2 pt-1">
-                <DisponibilidadRapida subtitulo="Lo mismo que ve Caja (P-10): el Admin lo usa de respaldo cuando Caja no está" />
+                <DisponibilidadRapida subtitulo="Lo mismo que ve Cocina en su panel: el Admin lo usa de respaldo cuando Cocina no está" />
               </div>
             </SoloPara>
           }
