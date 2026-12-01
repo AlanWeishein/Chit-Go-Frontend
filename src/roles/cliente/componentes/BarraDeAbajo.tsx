@@ -8,19 +8,23 @@ import { cuentaYaCerrada } from '../useEntradaMesa'
 
 type Llamado = 'libre' | 'llamando' | 'avisado' | 'no-se-pudo'
 
-const DURACION_AVISO_MS = 5000
+export const DURACION_AVISO_MS = 5000
 
 // La barra fija de abajo del cliente: "Llamar al mozo" a la izquierda y, si la pantalla tiene una,
 // su acción principal a la derecha (children). Sin acción, "Llamar al mozo" ocupa todo el ancho (P-01b).
 // Cuenta solo lo que se dibuja: un hijo condicional que da false, null o undefined no es una acción.
 // onCuentaCerrada: el 409 del llamado también puede ser que Caja ya cerró la cuenta (ST-41).
+// aviso: otro mensaje breve de la pantalla, con el mismo estilo que "Ya avisamos al mozo." (ST-36: "Ahora la mesa es
+// tuya"). Quien lo pasa decide cuándo se va.
 export default function BarraDeAbajo({
   tokenSesion,
   onCuentaCerrada,
+  aviso,
   children,
 }: {
   tokenSesion: string
   onCuentaCerrada?: () => void
+  aviso?: string | null
   children?: ReactNode
 }) {
   const [llamado, setLlamado] = useState<Llamado>('libre')
@@ -56,7 +60,13 @@ export default function BarraDeAbajo({
   return (
     <div className="fixed inset-x-0 bottom-0 z-10 border-t border-linea bg-tarjeta">
       <div className="relative mx-auto flex max-w-lg items-center gap-2.5 px-6 pt-3 pb-[max(22px,env(safe-area-inset-bottom))]">
-        <div aria-live="polite" className="absolute inset-x-4 bottom-full mb-4">
+        <div aria-live="polite" className="absolute inset-x-4 bottom-full mb-4 flex flex-col gap-2">
+          {aviso && (
+            <p className="flex h-[52px] items-center gap-2.5 rounded-[14px] bg-primario px-4 text-sm font-medium text-texto-boton">
+              <img src={iconoCheckBlanco} alt="" width={20} height={20} />
+              {aviso}
+            </p>
+          )}
           {avisado && (
             <p className="flex h-[52px] items-center gap-2.5 rounded-[14px] bg-primario px-4 text-sm font-medium text-texto-boton">
               <img src={iconoCheckBlanco} alt="" width={20} height={20} />

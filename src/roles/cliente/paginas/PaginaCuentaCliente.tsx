@@ -1,21 +1,30 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { cancelarPedido, solicitarCuenta, traducirError, type EstadoDeSesion } from '../../../compartido/api/cliente'
+import {
+  cancelarPedido,
+  salirDeLaMesa,
+  solicitarCuenta,
+  traducirError,
+  type EstadoDeSesion,
+} from '../../../compartido/api/cliente'
 import iconoAviso from '../../../compartido/ui/iconos/alert.svg'
 import iconoCheck from '../../../compartido/ui/iconos/check-14.svg'
 import iconoCheck20 from '../../../compartido/ui/iconos/check-20.svg'
 import iconoCheck22 from '../../../compartido/ui/iconos/check-22.svg'
 import iconoCheckBlanco from '../../../compartido/ui/iconos/check-blanco.svg'
+import iconoSalir from '../../../compartido/ui/iconos/logout.svg'
 import iconoMas from '../../../compartido/ui/iconos/plus.svg'
 import iconoCuentaBlanco from '../../../compartido/ui/iconos/receipt-blanco.svg'
 import iconoCuenta14 from '../../../compartido/ui/iconos/receipt-14.svg'
 import BarraDeAbajo from '../componentes/BarraDeAbajo'
 import HojaCancelar from '../componentes/HojaCancelar'
+import HojaMeVoy from '../componentes/HojaMeVoy'
 import HojaPedirCuenta from '../componentes/HojaPedirCuenta'
 import PantallaDeEntrada, { botonPrincipal, PROBA_DE_NUEVO } from '../componentes/PantallaDeEntrada'
 import TarjetaPedido, { EtiquetaEstado } from '../componentes/TarjetaPedido'
 import { cantidadDePedidos, precio } from '../formato'
-import { useEntradaMesa } from '../useEntradaMesa'
+import { useCarrito } from '../useCarrito'
+import { cuentaYaCerrada, useEntradaMesa } from '../useEntradaMesa'
 import { useSeguimiento } from '../useSeguimiento'
 
 // El estado con el que P-02 llega acá después de mandar un pedido.
@@ -42,10 +51,14 @@ const sinServir = (e: PedidoDeLaCuenta) => cuenta(e) && e.estado !== 'SERVIDO'
 // (cuenta pedida) y P-03f (pedidos sin servir). Solo para el iniciador: en modo lectura vuelve a la carta, como P-02.
 // Si Caja cierra la cuenta (llega por el WebSocket o por un 409, que vuelven a pedir el estado), también vuelve a la
 // carta, que pasa a modo lectura con el aviso (ST-41).
+// "Me voy" (ST-36): abajo de los pedidos, un botón que abre la confirmación. Al irse, la sesión pasa a lector y la
+// pantalla vuelve sola a la carta, como con la cuenta cerrada.
 export default function PaginaCuentaCliente() {
   const { token = '' } = useParams<{ token: string }>()
-  const { entrada, reintentar, cuentaCerrada, marcarCuentaCerrada } = useEntradaMesa(token)
+  const { entrada, reintentar, cuentaCerrada, marcarCuentaCerrada, cambiarRol } = useEntradaMesa(token)
   const sesion = entrada.estado === 'lista' ? entrada.sesion : null
+  // El carrito sin mandar se pierde al irse: se cuenta para avisarlo y se vacía después del 204.
+  const carrito = useCarrito(token, sesion?.tokenSesion ?? null)
   const { estado, fallo, conexion, actualizar } = useSeguimiento(
     sesion?.esIniciador && !cuentaCerrada ? sesion.tokenSesion : null,
   )
@@ -54,6 +67,10 @@ export default function PaginaCuentaCliente() {
   const [aPedirCuenta, setAPedirCuenta] = useState(false)
   const [pidiendoCuenta, setPidiendoCuenta] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  // La hoja de "Me voy". El error es lo que dijo el back y deja la hoja abierta.
+  const [aMeVoy, setAMeVoy] = useState(false)
+  const [saliendo, setSaliendo] = useState(false)
+  const [errorSalir, setErrorSalir] = useState<string | null>(null)
 
   // Al llegar desde P-02 con el pedido enviado. Se borra del historial, así al recargar no vuelve a aparecer.
   const location = useLocation()
@@ -147,6 +164,38 @@ export default function PaginaCuentaCliente() {
     } finally {
       setPidiendoCuenta(false)
       setAPedirCuenta(false)
+    }
+  }
+
+  function tocarMeVoy() {
+    setPedidoEnviado(false)
+    setErrorSalir(null)
+    setAMeVoy(true)
+  }
+
+  // Los pedidos mandados quedan en la cuenta; el carrito sin mandar se vacía. Solo después del 204: con un 409 la hoja
+  // sigue abierta y el carrito, como estaba. Con cambiarRol(false) esta pantalla se redirige sola a la carta.
+  async function confirmarMeVoy() {
+    setSaliendo(true)
+    setErrorSalir(null)
+    try {
+      await salirDeLaMesa(sesionLista.tokenSesion)
+      carrito.vaciar()
+      cambiarRol(false)
+    } catch (err) {
+      const f = traducirError(err)
+      if (f.motivo === 'salir-en-conflicto') {
+        // El 409 es "nadie más conectado" o la cuenta cerrada, y el status no los distingue: se mira el estado.
+        if (await cuentaYaCerrada(sesionLista.tokenSesion)) marcarCuentaCerrada()
+        else setErrorSalir(f.detalle ?? `No hay nadie más conectado en la mesa. ${PROBA_DE_NUEVO}`)
+      } else if (f.motivo === 'sesion-invalida') {
+        // Ya no es el anfitrión (otra pestaña se fue antes): esta pantalla no le corresponde, se vuelve a la carta.
+        cambiarRol(false)
+      } else {
+        setErrorSalir(`No pudimos sacarte de la mesa. ${PROBA_DE_NUEVO}`)
+      }
+    } finally {
+      setSaliendo(false)
     }
   }
 
@@ -282,6 +331,18 @@ export default function PaginaCuentaCliente() {
           )}
 
           {contenido}
+
+          {/* Botón secundario de ancho completo, abajo de los pedidos: no tapa nada y se ve sin buscarlo. La línea lo
+              separa de "Cancelar", que tiene el mismo estilo. */}
+          <hr className="border-linea" />
+          <button
+            type="button"
+            onClick={tocarMeVoy}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario"
+          >
+            <img src={iconoSalir} alt="" width={20} height={20} />
+            Me voy de la mesa
+          </button>
         </main>
       </div>
 
@@ -300,6 +361,16 @@ export default function PaginaCuentaCliente() {
           pidiendo={pidiendoCuenta}
           onConfirmar={() => void confirmarPedirCuenta()}
           onVolver={() => setAPedirCuenta(false)}
+        />
+      )}
+
+      {aMeVoy && (
+        <HojaMeVoy
+          platos={carrito.platos}
+          saliendo={saliendo}
+          error={errorSalir}
+          onConfirmar={() => void confirmarMeVoy()}
+          onVolver={() => setAMeVoy(false)}
         />
       )}
 

@@ -9,6 +9,9 @@ export interface AvisosDeLaCarta {
   alCambiarUnPlato: () => void
   // CUENTA_CERRADA: Caja cerró la cuenta de esta mesa.
   alCerrarseLaCuenta: () => void
+  // CAMBIO_DE_ANFITRION: el anfitrión se fue y la mesa pasó a otra sesión (ST-36). El aviso no dice a quién: cada
+  // celular vuelve a pedir su estado y ve si ahora le toca a él.
+  alCambiarElAnfitrion: () => void
 }
 
 function tipoDe(cuerpo: string): string | undefined {
@@ -22,7 +25,7 @@ function tipoDe(cuerpo: string): string | undefined {
 
 // La carta en vivo (ST-41), con la misma forma que useSeguimiento de P-03: la sesión se conecta con su tokenSesion,
 // sea anfitrión o lector, y escucha /user/queue/pedido. A diferencia de P-03, acá importa qué aviso llegó, porque
-// un plato y el cierre de la cuenta hacen cosas distintas. La pantalla se arma siempre con el GET, nunca con el
+// un plato, el cierre de la cuenta y el cambio de anfitrión hacen cosas distintas. La pantalla se arma siempre con el GET, nunca con el
 // evento (RNF-08). Hay una sola conexión en la app: al salir de la carta se cierra y P-03 abre la suya.
 export function useCartaEnVivo(tokenSesion: string | null, avisos: AvisosDeLaCarta): Conexion {
   const [conexion, setConexion] = useState<Conexion>('conectando')
@@ -45,6 +48,7 @@ export function useCartaEnVivo(tokenSesion: string | null, avisos: AvisosDeLaCar
             const tipo = tipoDe(mensaje.body)
             if (tipo === 'PLATO_BAJA' || tipo === 'PLATO_DISPONIBLE') avisosRef.current.alCambiarUnPlato()
             else if (tipo === 'CUENTA_CERRADA') avisosRef.current.alCerrarseLaCuenta()
+            else if (tipo === 'CAMBIO_DE_ANFITRION') avisosRef.current.alCambiarElAnfitrion()
           })
           avisosRef.current.alConectar()
         },

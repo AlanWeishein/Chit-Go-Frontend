@@ -91,10 +91,21 @@ export function useEntradaMesa(token: string) {
     suscriptos.forEach((aviso) => aviso())
   }, [token, entrada])
 
+  // "Me voy" (ST-36): el rol de esta sesión cambió y la pantalla pasa de anfitrión a lector, o al revés, sin
+  // recargar. Es el mismo tokenSesion: no se abre otra sesión, solo cambia la marca.
+  const cambiarRol = useCallback((esIniciador: boolean) => {
+    setEntrada((actual) =>
+      actual.estado === 'lista' && actual.sesion.esIniciador !== esIniciador
+        ? { ...actual, sesion: { ...actual.sesion, esIniciador } }
+        : actual,
+    )
+  }, [])
+
   return {
     entrada,
     cuentaCerrada: cerrada !== undefined,
     marcarCuentaCerrada,
+    cambiarRol,
     reintentar: () => setIntento((n) => n + 1),
     mesaInexistente: () => setEntrada({ estado: 'mesa-inexistente' }),
   }

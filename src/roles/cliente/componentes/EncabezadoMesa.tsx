@@ -4,16 +4,20 @@ import { Link } from 'react-router-dom'
 // Con rutaCuenta (el iniciador ya mandó pedidos), debajo de la marca va "Mi cuenta", que lleva a P-03
 // también cuando el carrito tiene platos y la barra muestra "Ver mi pedido". Con cerrada (Caja cerró la cuenta,
 // ST-41) va en modo lectura, y el subtítulo no dice que la cuenta está abierta.
+// Con recibioLaMesa (ST-36: le pasaron la mesa mientras miraba la carta) la bajada lo dice, porque "la abriste vos"
+// ya no es cierto.
 export default function EncabezadoMesa({
   numero,
   esIniciador,
   cerrada = false,
   rutaCuenta,
+  recibioLaMesa = false,
 }: {
   numero: string
   esIniciador: boolean
   cerrada?: boolean
   rutaCuenta?: string
+  recibioLaMesa?: boolean
 }) {
   return (
     <header className="flex flex-col gap-1 px-6 pt-4 pb-3.5">
@@ -25,7 +29,9 @@ export default function EncabezadoMesa({
           </h1>
           <p className="text-[13px] text-secundario">
             {esIniciador
-              ? 'La cuenta la abriste vos: podés pedir'
+              ? recibioLaMesa
+                ? 'Te pasaron la mesa: ahora pedís vos'
+                : 'La cuenta la abriste vos: podés pedir'
               : cerrada
                 ? 'Solo lectura · la cuenta se cerró'
                 : 'Solo lectura · esta mesa ya tiene una cuenta abierta'}

@@ -62,7 +62,8 @@ export type FalloCliente =
   | { motivo: 'pedido-invalido' } // 400 al pedir
   | { motivo: 'cancelar-en-conflicto'; detalle?: string } // 409 al cancelar: el pedido ya no está en espera
   | { motivo: 'cuenta-en-conflicto'; detalle?: string } // 409 al pedir la cuenta: sin servir, ya pedida o cerrada
-  | { motivo: 'sesion-invalida' } // 403 al pedir el estado, cancelar o pedir la cuenta: la sesión no vale o no es la iniciadora
+  | { motivo: 'salir-en-conflicto'; detalle?: string } // 409 al irse: no hay nadie más conectado, o la cuenta se cerró
+  | { motivo: 'sesion-invalida' } // 403 al pedir el estado, cancelar, pedir la cuenta o irse: la sesión no vale o no es la iniciadora
   | { motivo: 'red' } // sin conexión o error inesperado
 
 export class ClienteFallido extends Error {
@@ -71,7 +72,16 @@ export class ClienteFallido extends Error {
   }
 }
 
-type Endpoint = 'mesa' | 'sesion' | 'carta' | 'llamar-mozo' | 'pedido' | 'estado' | 'cancelar' | 'solicitar-cuenta'
+type Endpoint =
+  | 'mesa'
+  | 'sesion'
+  | 'carta'
+  | 'llamar-mozo'
+  | 'pedido'
+  | 'estado'
+  | 'cancelar'
+  | 'solicitar-cuenta'
+  | 'salir'
 
 function detalleDe(err: ApiError): string | undefined {
   const cuerpo = err.detalle as ProblemDetail | undefined
@@ -96,6 +106,13 @@ export function traducirError(err: unknown, endpoint?: Endpoint): FalloCliente {
     // El back no manda un codigo: el 409 puede ser pedidos sin servir, cuenta ya pedida o cerrada, o un choque de
     // versión. El status no los distingue y el texto no se compara: la pantalla vuelve a pedir el estado y decide.
     if (err.status === 409) return { motivo: 'cuenta-en-conflicto', detalle: detalleDe(err) }
+    return { motivo: 'red' }
+  }
+  if (endpoint === 'salir') {
+    if (err.status === 403) return { motivo: 'sesion-invalida' }
+    // El 409 es "nadie más conectado" o la cuenta cerrada, y el status no los distingue: la pantalla mira el estado
+    // y, si la cuenta sigue abierta, muestra el detail del back.
+    if (err.status === 409) return { motivo: 'salir-en-conflicto', detalle: detalleDe(err) }
     return { motivo: 'red' }
   }
   if (endpoint === 'estado' || endpoint === 'cancelar') {
@@ -191,7 +208,16 @@ export async function solicitarCuenta(tokenSesion: string): Promise<void> {
   )
 }
 
-// Solo mientras está en PENDIENTE_APROBACION y si es de esta sesión. Si Caja lo aprobó antes, 409.
+// "Me voy" (ST-36). Solo la sesión iniciadora: la mesa pasa a la sesión conectada más vieja de la cuenta. 204 si se
+// fue. 409 si no hay nadie más conectado (sigue siendo la iniciadora) o si la cuenta ya se cerró.
+export async function salirDeLaMesa(tokenSesion: string): Promise<void> {
+  await conTraduccion('salir', () =>
+    api<unknown>('/public/sesion/salir', { method: 'POST', headers: { 'X-Session-Token': tokenSesion } }),
+  )
+}
+
+// Cualquier pedido en espera de la cuenta: el anfitrión nuevo también cancela los que mandó el anterior (ST-36).
+// Si Caja lo aprobó antes, 409.
 export async function cancelarPedido(tokenSesion: string, pedidoId: number): Promise<void> {
   await conTraduccion('cancelar', () =>
     api<unknown>(`/public/pedidos/${pedidoId}/cancelar`, {

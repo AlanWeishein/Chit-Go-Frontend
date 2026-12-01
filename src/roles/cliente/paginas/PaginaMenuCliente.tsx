@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Carta } from '../../../compartido/tipos/menu';
 import { obtenerCarta, obtenerEstadoDeSesion, traducirError } from '../../../compartido/api/cliente';
@@ -6,7 +6,7 @@ import iconoAviso from '../../../compartido/ui/iconos/alert.svg';
 import iconoBolsa from '../../../compartido/ui/iconos/bag.svg';
 import iconoInfo from '../../../compartido/ui/iconos/info.svg';
 import iconoCuenta from '../../../compartido/ui/iconos/receipt-blanco.svg';
-import BarraDeAbajo from '../componentes/BarraDeAbajo';
+import BarraDeAbajo, { DURACION_AVISO_MS } from '../componentes/BarraDeAbajo';
 import EncabezadoMesa from '../componentes/EncabezadoMesa';
 import FiltrosEtiquetas from '../componentes/FiltrosEtiquetas';
 import PantallaDeEntrada, { botonPrincipal, PROBA_DE_NUEVO } from '../componentes/PantallaDeEntrada';
@@ -27,9 +27,11 @@ function etiquetasDe(carta: Carta): string[] {
 // P-01 (iniciador), P-01b (modo lectura), P-01c (sin platos con esas etiquetas) y P-01e (mozo avisado).
 // En vivo (ST-41): un plato que se apaga o se prende cambia la carta sin recargar, y si Caja cierra la cuenta pasa a
 // modo lectura con el aviso, también para el iniciador.
+// "Me voy" (ST-36): el anfitrión se va desde P-03 y la mesa pasa a otra sesión. Cada celular se entera por
+// CAMBIO_DE_ANFITRION, vuelve a pedir su estado y cambia de rol sin recargar.
 export const PaginaMenuCliente: React.FC = () => {
   const { token = '' } = useParams<{ token: string }>();
-  const { entrada, reintentar, mesaInexistente, cuentaCerrada, marcarCuentaCerrada } = useEntradaMesa(token);
+  const { entrada, reintentar, mesaInexistente, cuentaCerrada, marcarCuentaCerrada, cambiarRol } = useEntradaMesa(token);
   const [carta, setCarta] = useState<Carta | null>(null);
   const [errorCarta, setErrorCarta] = useState(false);
   const [intentoCarta, setIntentoCarta] = useState(0);
@@ -48,17 +50,43 @@ export const PaginaMenuCliente: React.FC = () => {
   // Si el iniciador ya mandó pedidos, la carta lleva a "Mi cuenta" (P-03). Si no se puede saber, no se muestra.
   // El mismo estado dice si la cuenta se cerró: se mira al entrar y en cada reconexión, por si el aviso se perdió
   // durante un corte. Lo puede pedir también el lector.
+  // El mismo estado dice también quién tiene la mesa (ST-36): si cambió, la pantalla cambia de rol. Es el único camino
+  // para enterarse, por el aviso o al reconectar, así que un aviso perdido durante un corte no deja el rol viejo.
   const [cuenta, setCuenta] = useState<{ pedidos: number; total: number } | null>(null);
+  const [recibioLaMesa, setRecibioLaMesa] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const eraIniciador = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (entrada.estado === 'lista') eraIniciador.current = entrada.sesion.esIniciador;
+  }, [entrada]);
+
   const revisarCuenta = useCallback(async () => {
     if (tokenSesion === null) return;
     try {
       const e = await obtenerEstadoDeSesion(tokenSesion);
-      if (e.cuentaEstado === 'CERRADA') marcarCuentaCerrada();
-      else if (e.esIniciador && e.pedidos.length > 0) setCuenta({ pedidos: e.pedidos.length, total: e.total });
+      if (e.cuentaEstado === 'CERRADA') {
+        marcarCuentaCerrada();
+        return;
+      }
+      if (e.esIniciador && eraIniciador.current === false) {
+        setRecibioLaMesa(true);
+        setAviso('Ahora la mesa es tuya: podés pedir.');
+      }
+      if (!e.esIniciador) setRecibioLaMesa(false);
+      eraIniciador.current = e.esIniciador;
+      cambiarRol(e.esIniciador);
+      setCuenta(e.esIniciador && e.pedidos.length > 0 ? { pedidos: e.pedidos.length, total: e.total } : null);
     } catch {
       /* sin "Mi cuenta": se vuelve a mirar en la próxima conexión */
     }
-  }, [tokenSesion, marcarCuentaCerrada]);
+  }, [tokenSesion, marcarCuentaCerrada, cambiarRol]);
+
+  // P-01e: el mensaje se va solo, como "Ya avisamos al mozo.".
+  useEffect(() => {
+    if (aviso === null) return;
+    const t = setTimeout(() => setAviso(null), DURACION_AVISO_MS);
+    return () => clearTimeout(t);
+  }, [aviso]);
 
   useEffect(() => {
     if (tokenEnVivo !== null) void revisarCuenta();
@@ -73,6 +101,7 @@ export const PaginaMenuCliente: React.FC = () => {
     },
     alCambiarUnPlato: recargarCarta,
     alCerrarseLaCuenta: marcarCuentaCerrada,
+    alCambiarElAnfitrion: () => void revisarCuenta(),
   });
 
   // La carta va aparte de la entrada: si falla, "Reintentar" la vuelve a pedir sin abrir otra sesión. Los avisos
@@ -165,6 +194,7 @@ export const PaginaMenuCliente: React.FC = () => {
           esIniciador={puedePedir}
           cerrada={cuentaCerrada}
           rutaCuenta={puedePedir && cuenta !== null ? rutaCuenta : undefined}
+          recibioLaMesa={recibioLaMesa}
         />
         <main className="flex flex-col gap-5 px-6 pt-2">
           <div aria-live="polite" className="contents">
@@ -184,7 +214,7 @@ export const PaginaMenuCliente: React.FC = () => {
           {!sesion.esIniciador && !cuentaCerrada && (
             <p className="flex items-start gap-3 rounded-[14px] bg-linea p-3.5 text-[13px] text-texto">
               <img src={iconoInfo} alt="" width={20} height={20} className="shrink-0" />
-              Esta mesa ya tiene una cuenta abierta: el pedido lo hace quien escaneó primero. Podés mirar el menú y
+              Esta mesa ya tiene una cuenta abierta: el pedido lo hace quien tiene la mesa. Podés mirar el menú y
               llamar al mozo cuando quieras.
             </p>
           )}
@@ -195,7 +225,7 @@ export const PaginaMenuCliente: React.FC = () => {
 
       {/* Con la cuenta cerrada no hay barra: el back rechaza pedir y llamar al mozo con un 409. */}
       {!cuentaCerrada && (
-        <BarraDeAbajo tokenSesion={sesion.tokenSesion} onCuentaCerrada={marcarCuentaCerrada}>
+        <BarraDeAbajo tokenSesion={sesion.tokenSesion} onCuentaCerrada={marcarCuentaCerrada} aviso={aviso}>
           {/* Con algo en el carrito va "Ver mi pedido"; con el carrito vacío y pedidos mandados, "Mi cuenta". */}
           {sesion.esIniciador && platosEnCarrito === 0 && cuenta !== null && (
             <Link
