@@ -126,7 +126,7 @@ export default function FilaPedido({ item, noDisponible, onCantidad, onQuitar, o
                 devolverFoco.current = true
                 guardarNota()
               }}
-              className="flex h-11 items-center justify-center rounded-[14px] border-[1.5px] border-primario px-4 text-[15px] font-semibold text-primario"
+              className="boton boton-secundario flex h-11 px-4 text-[15px]"
             >
               Listo
             </button>

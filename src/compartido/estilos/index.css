@@ -8,6 +8,9 @@
   --color-texto: #2A211D;
   --color-secundario: #6E635C;
   --color-primario: #4B3027;
+  /* Los dos tonos del botón principal con el mouse encima y apretado (ST-40). */
+  --color-primario-encima: #5E3E33;
+  --color-primario-apretado: #3A241D;
   --color-texto-boton: #FFFFFF;
   --color-suave: #DCEDE4;
 
@@ -21,6 +24,71 @@
   font-family: var(--font-fraunces);
   font-weight: 600;
   font-variation-settings: "SOFT" 0, "WONK" 1;
+}
+
+/* Botones (ST-40, opción B, sin sombra): hover, foco y que bajen 1 px al apretar, definidos una sola vez.
+   `boton` va siempre y se le suma `boton-principal` o `boton-secundario`. Cada botón pone su alto, su ancho y su
+   relleno. `boton` queda antes que las utilidades de Tailwind (`flex`, `gap-*`, `font-*`, `rounded-*`), que le ganan;
+   las dos variantes quedan después de `bg-*`, `text-*` y `border-*`, así que no se combinan con esas clases.
+   El hover va dentro de `@media (hover: hover)`: sin eso, en el celular el botón queda pegado en el color de hover
+   después de tocarlo. En Tailwind 4 las variantes `hover:` ya lo hacen solas, pero un `&:hover` escrito a mano no.
+   El `-webkit-tap-highlight-color` ya lo saca el preflight de Tailwind en `html`. */
+@utility boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 80ms ease, background-color 120ms ease;
+  &:focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+  /* Repite el selector de `&:active:not(:disabled)`: si no, el de arriba, igual de específico, ganaría por orden. */
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+@utility boton-principal {
+  background: var(--color-primario);
+  color: var(--color-texto-boton);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: var(--color-primario-encima);
+    }
+  }
+  &:active:not(:disabled) {
+    background: var(--color-primario-apretado);
+  }
+}
+
+/* Sin relleno propio, para que se vea igual sobre `fondo` y sobre `tarjeta`. Los rgb son `primario` con transparencia. */
+@utility boton-secundario {
+  color: var(--color-primario);
+  border: 1.5px solid var(--color-primario);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: rgb(75 48 39 / 0.06);
+    }
+  }
+  &:active:not(:disabled) {
+    background: rgb(75 48 39 / 0.12);
+  }
 }
 
 body {

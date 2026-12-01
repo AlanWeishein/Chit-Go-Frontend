@@ -26,7 +26,7 @@ Están escritos en la portada de la Opción A:
 
 ## Color
 
-Son ocho variables, cargadas en Figma en la colección "Chit&Go · Paleta". No se usa ningún otro color.
+Son diez variables. Las ocho primeras están cargadas en Figma, en la colección "Chit&Go · Paleta"; `primario-encima` y `primario-apretado` son del botón principal (ST-40) y se suman a Figma en la tarea 4 de esa ST. No se usa ningún otro color.
 
 | Token | HEX | Para qué |
 |---|---|---|
@@ -36,12 +36,14 @@ Son ocho variables, cargadas en Figma en la colección "Chit&Go · Paleta". No s
 | `texto` | `#2A211D` | Texto principal e íconos |
 | `secundario` | `#6E635C` | Texto de apoyo y **bordes de campos, chips y tarjetas tocables** |
 | `primario` | `#4B3027` | Botón principal, borde del botón secundario, contadores, etiqueta de alerta, lo elegido |
-| `texto-boton` | `#FFFFFF` | Texto e íconos sobre `primario` |
+| `primario-encima` | `#5E3E33` | Fondo del botón principal con el mouse encima |
+| `primario-apretado` | `#3A241D` | Fondo del botón principal mientras se aprieta |
+| `texto-boton` | `#FFFFFF` | Texto e íconos sobre `primario`, `primario-encima` y `primario-apretado` |
 | `suave` | `#DCEDE4` | Chip de filtro elegido y etiqueta "Menú del día" |
 
 - **No hay rojo ni verde.** Un error o una alerta se marca con `primario`, ícono y texto, como en P-04c.
 - **`linea` no sirve como único borde de un campo:** contra la tarjeta da 1.3:1 y WCAG pide 3:1. Los campos, chips y tarjetas tocables llevan borde `secundario`, que da 5.8:1.
-- Contraste medido (WCAG AA): `texto` sobre `fondo` 14.4:1; `secundario` sobre `fondo` 5.4:1 y sobre `tarjeta` 5.8:1; `texto-boton` sobre `primario` 12:1; `texto` sobre `suave` 13:1.
+- Contraste medido (WCAG AA): `texto` sobre `fondo` 14.4:1; `secundario` sobre `fondo` 5.4:1 y sobre `tarjeta` 5.8:1; `texto-boton` sobre `primario` 12:1, sobre `primario-encima` 9.5:1 y sobre `primario-apretado` 14.5:1; `texto` sobre `suave` 13:1.
 - Sobre `primario`, el texto de apoyo va en `linea` (por ejemplo "$ 28.000" debajo de "Ver mi pedido").
 - El fondo oscuro detrás de un diálogo es negro con transparencia. Es lo único que no sale de las variables.
 
@@ -100,6 +102,20 @@ Las mayúsculas con espaciado van **solo** en encabezados de tabla y en los rót
 
 - **Botón principal:** relleno `primario`, texto `texto-boton` Inter SemiBold 15, ícono de 20 px a la izquierda que dice qué hace (✓ para aprobar, bolsa para ver el pedido, avión para enviar, flecha para "Ingresar"). Radio 14.
 - **Botón secundario:** sin relleno, borde 1.5 px `primario`, texto e ícono `primario`.
+- **Estados de los botones** (ST-40, opción B). Sin sombra: el estado se dice con el color y con un desplazamiento. Se definen una sola vez en `src/compartido/estilos/index.css`, con tres utilidades: `boton` (la base: radio 14, Inter SemiBold, foco, apretado y deshabilitado), `boton-principal` y `boton-secundario`. Un botón lleva `boton` y una de las dos, más su propio alto, ancho y relleno (`boton boton-principal flex h-14 w-full px-[18px] text-[15px]`). No se les suman `bg-*`, `text-*` ni `border-*`: las dos variantes quedan después en el CSS y les ganarían.
+
+  | Estado | Principal | Secundario |
+  |---|---|---|
+  | Normal | Fondo `primario` | Sin relleno, borde `primario` |
+  | Hover (solo con mouse) | Fondo `primario-encima` | `primario` al 6 % de relleno |
+  | Apretado | Fondo `primario-apretado` y baja 1 px | `primario` al 12 % de relleno y baja 1 px |
+  | Foco con teclado | Anillo `primario` de 2 px, a 2 px del borde | Igual |
+  | Deshabilitado | Opacidad .38, cursor `not-allowed`, sin hover ni apretado | Igual |
+
+  - El hover va dentro de `@media (hover: hover)`, para que en el celular el botón no quede pegado en el color de hover después de tocarlo.
+  - Con `prefers-reduced-motion` el botón no baja ni anima, pero sí cambia de color.
+  - `user-select: none` y `touch-action: manipulation` evitan que se seleccione el texto al mantener apretado y el zoom por doble toque. En `main.tsx` hay un `touchstart` vacío, porque Safari del iPhone no aplica `:active` sin él.
+  - No son botones principales ni secundarios, y quedan como están: los enlaces subrayados, los chips, las pestañas, las teclas del PIN y los botones de ícono solo (− y +).
 - **Enlace:** texto subrayado, Inter SemiBold. Si es un botón de texto, igual mide 44 px de alto ("No soy Juan: elegir otro nombre", "Cambiar de usuario").
 - **Campo:** fondo `tarjeta`, borde 1.25 px `secundario`, radio 12, alto 48, ícono de 18 px a la izquierda si ayuda (sobre para el email, candado para la contraseña). Rótulo arriba, Inter Medium 13.
 - **Chip de filtro:** pastilla de 44 px. Sin elegir: borde 1 px `secundario`. Elegido: fondo `suave`, sin borde, con ícono ✓. Se pueden elegir varios (P-01c: "todas las etiquetas que elegiste").

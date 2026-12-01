@@ -57,7 +57,7 @@ export default function HojaPedirCuenta({
           type="button"
           onClick={onConfirmar}
           disabled={pidiendo}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton"
+          className="boton boton-principal flex h-14 w-full px-[18px] text-[15px]"
         >
           <img src={iconoCuenta} alt="" width={20} height={20} />
           {pidiendo ? 'Pidiendo la cuenta…' : 'Pedir la cuenta'}
@@ -67,7 +67,7 @@ export default function HojaPedirCuenta({
           onClick={onVolver}
           disabled={pidiendo}
           ref={volver}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario"
+          className="boton boton-secundario flex h-14 w-full px-[18px] text-[15px]"
         >
           <img src={iconoVolver} alt="" width={20} height={20} />
           Volver

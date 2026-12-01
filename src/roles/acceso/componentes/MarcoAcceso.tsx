@@ -31,7 +31,9 @@ export const columna = 'flex w-full flex-col items-center gap-[18px]'
 // El anillo del navegador depende del sistema y en Windows puede salir naranja, a 2.2:1 del fondo.
 export const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
 
-const boton = `flex h-14 w-full items-center justify-center gap-2 rounded-[14px] px-[18px] text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-[.38] ${foco}`
-export const botonPrincipal = `${boton} bg-primario text-texto-boton`
-export const botonSecundario = `${boton} border-[1.5px] border-primario text-primario`
+// Los botones del acceso y de otras pantallas: el hover, el foco, el apretado y el deshabilitado salen de las
+// utilidades `boton` del CSS compartido. Acá quedan el alto, el ancho y el relleno (`flex` para que ocupe el renglón).
+const boton = 'boton flex h-14 w-full px-[18px] text-[15px]'
+export const botonPrincipal = `${boton} boton-principal`
+export const botonSecundario = `${boton} boton-secundario`
 export const enlace = `inline-flex min-h-11 items-center justify-center gap-2 px-1 text-sm font-semibold text-texto underline ${foco}`

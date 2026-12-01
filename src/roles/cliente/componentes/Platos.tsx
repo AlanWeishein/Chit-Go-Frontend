@@ -82,7 +82,7 @@ function BotonAgregar({ plato, onAgregar }: { plato: Plato; onAgregar: (plato: P
     <button
       type="button"
       onClick={() => onAgregar(plato)}
-      className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-3 text-[15px] font-semibold text-primario"
+      className="boton boton-secundario flex h-11 shrink-0 px-3 text-[15px]"
     >
       <img src={iconoMas} alt="" width={20} height={20} />
       Agregar<span className="sr-only"> {plato.nombre}</span>
