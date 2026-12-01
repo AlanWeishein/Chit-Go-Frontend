@@ -1,7 +1,10 @@
-// P-32: usuario y contraseña del mozo, la primera vez y cada 7 días. No abre la sesión: si entra, LoginPin
-// sigue con el PIN del mozo que devuelve el back. La bajada ("Cada 7 días te pedimos…") la pone LoginPin en el marco.
+// P-32: usuario y contraseña del mozo, la primera vez y cada 7 días. Abre la sesión: si entra, va directo a sus
+// mesas, sin el PIN (ST-37). La bajada ("Cada 7 días te pedimos…") la pone LoginPin en el marco.
 import { useState, type FormEvent } from 'react'
-import { loginMozo, traducirError, type Dispositivo, type FalloLogin } from '../../../compartido/api/auth'
+import { useNavigate } from 'react-router-dom'
+import { loginMozo, traducirError, type FalloLogin } from '../../../compartido/api/auth'
+import { useSesion } from '../../../compartido/sesion/SesionContext'
+import { rutaDeEntrada } from '../../../compartido/sesion/rutas'
 import iconoFlechaDer from '../../../compartido/ui/iconos/arrow-r.svg'
 import iconoFlechaIzq from '../../../compartido/ui/iconos/arrow-l.svg'
 import iconoUsuario from '../../../compartido/ui/iconos/user.svg'
@@ -14,11 +17,12 @@ const USUARIO_MAX = 40
 
 interface Props {
   tokenStaff: string
-  onHabilitado: (mozo: Dispositivo) => void
   onVolver: () => void
 }
 
-export default function FormularioMozo({ tokenStaff, onHabilitado, onVolver }: Props) {
+export default function FormularioMozo({ tokenStaff, onVolver }: Props) {
+  const navigate = useNavigate()
+  const { guardarSesion } = useSesion()
   const [usuario, setUsuario] = useState('')
   const [password, setPassword] = useState('')
   const [fallo, setFallo] = useState<FalloLogin | null>(null)
@@ -32,7 +36,9 @@ export default function FormularioMozo({ tokenStaff, onHabilitado, onVolver }: P
     setEnviando(true)
     setFallo(null)
     try {
-      onHabilitado(await loginMozo(tokenStaff, usuario.trim(), password))
+      const nueva = await loginMozo(tokenStaff, usuario.trim(), password)
+      guardarSesion(nueva)
+      navigate(rutaDeEntrada(nueva, tokenStaff), { replace: true })
     } catch (err) {
       setPassword('')
       setFallo(traducirError(err))
