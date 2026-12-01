@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import {
   crearEmpleado,
   darDeBajaEmpleado,
@@ -15,7 +14,6 @@ import { listarMesas } from '../../../compartido/api/mesas'
 import { statusDe, textoDelError } from '../../../compartido/api/errores'
 import type { MesaAdmin } from '../../../compartido/tipos/mesas'
 import iconoAlerta from '../../../compartido/ui/iconos/alert.svg'
-import iconoVolver from '../../../compartido/ui/iconos/arrow-l.svg'
 import iconoBaja from '../../../compartido/ui/iconos/ban-20.svg'
 import iconoCaja from '../../../compartido/ui/iconos/receipt.svg'
 import iconoCocina from '../../../compartido/ui/iconos/chef.svg'
@@ -51,8 +49,8 @@ import TurnoSemanal, {
   type EstadoDelTurno,
 } from './TurnoSemanal'
 
-// P-23, P-23b, P-23c y P-23d (HU-14): el alta y la edición de un empleado. Rutas /admin/empleados/nuevo y
-// /admin/empleados/:empleadoId. Solo el Admin.
+// P-23, P-23b, P-23c y P-23d (HU-14): el alta y la edición de un empleado, en un <dialog> sobre la lista de
+// Empleados (ST-39). No tiene ruta propia, así el id no se ve en la URL. Solo el Admin.
 //
 // El back guarda en pedidos separados: los datos (POST o PUT /{id}), el turno (PUT /turnos) y las mesas del mozo
 // (PUT /mesas). Las ausencias, el blanqueo del PIN y la baja se guardan apenas se confirman, cada uno en su diálogo.
@@ -79,8 +77,10 @@ interface Pendiente {
   turnos: Turno[]
   mesaIds: number[]
 }
-interface EstadoDeLaNavegacion {
+// Con lo que arranca la edición del recién creado: las credenciales (alta completa) o lo que faltó (alta a medias).
+interface Inicial {
   aviso?: string
+  exito?: string
   pendiente?: Pendiente
 }
 
@@ -89,15 +89,74 @@ interface Datos {
   empleado: EmpleadoDetalle | null // null: es un alta
 }
 
-export default function FormularioDeEmpleado() {
-  const { empleadoId } = useParams()
-  if (empleadoId !== undefined && !/^\d+$/.test(empleadoId)) return <Navigate to="/admin/empleados" replace />
-  // La key reinicia el formulario al pasar del alta a la edición del recién creado.
-  return <Carga key={empleadoId ?? 'nuevo'} empleadoId={empleadoId === undefined ? null : Number(empleadoId)} />
+// Lo que comparten la carga y los campos con el diálogo que los contiene.
+interface Contexto {
+  alCerrar: (aviso?: string) => void
+  alCrear: (id: number, inicial: Inicial) => void
+  // Los campos dejan acá su forma de cerrar, que pregunta si hay cambios sin guardar.
+  pedirCierreRef: RefObject<(() => void) | null>
 }
 
-function Carga({ empleadoId }: { empleadoId: number | null }) {
-  const navigate = useNavigate()
+export default function FormularioDeEmpleado({
+  empleadoId,
+  alCerrar,
+}: {
+  empleadoId: number | null // null: alta
+  alCerrar: (aviso?: string) => void
+}) {
+  // Después del alta, el mismo diálogo pasa a la edición del recién creado. La key reinicia el formulario.
+  const [abierto, setAbierto] = useState<{ id: number | null; inicial: Inicial }>({ id: empleadoId, inicial: {} })
+  const dialogoRef = useRef<HTMLDialogElement>(null)
+  const pedirCierreRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    const dialogo = dialogoRef.current
+    const abrio = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (dialogo && !dialogo.open) dialogo.showModal()
+    return () => {
+      dialogo?.close()
+      if (abrio?.isConnected) abrio.focus()
+    }
+  }, [])
+
+  // Escape, el fondo, la cruz y "Cancelar" pasan por la misma pregunta. Mientras carga, se cierra directo.
+  function pedirCierre() {
+    if (pedirCierreRef.current) pedirCierreRef.current()
+    else alCerrar()
+  }
+
+  return (
+    <dialog
+      ref={dialogoRef}
+      aria-labelledby="titulo-empleado"
+      // El Escape se toma en el keydown: Chrome no deja frenar el segundo `cancel` seguido sin un clic en el medio.
+      // Si el foco está en un diálogo de arriba (blanqueo, ausencia o baja), el Escape es de ese.
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || (e.target as Element).closest('dialog') !== e.currentTarget) return
+        e.preventDefault()
+        pedirCierre()
+      }}
+      onCancel={(e) => {
+        if (e.target !== e.currentTarget) return // el `cancel` de un diálogo de arriba
+        e.preventDefault()
+        pedirCierre()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) pedirCierre()
+      }}
+      className="m-auto max-h-[calc(100dvh-48px)] w-[calc(100%-48px)] max-w-[1080px] overflow-y-auto rounded-3xl bg-fondo p-0 text-texto shadow-xl backdrop:bg-[rgba(0,0,0,0.42)]"
+    >
+      <Carga
+        key={abierto.id ?? 'nuevo'}
+        empleadoId={abierto.id}
+        inicial={abierto.inicial}
+        contexto={{ alCerrar, alCrear: (id, inicial) => setAbierto({ id, inicial }), pedirCierreRef }}
+      />
+    </dialog>
+  )
+}
+
+function Carga({ empleadoId, inicial, contexto }: { empleadoId: number | null; inicial: Inicial; contexto: Contexto }) {
   const [datos, setDatos] = useState<Datos | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [intento, setIntento] = useState(0)
@@ -115,7 +174,10 @@ function Carga({ empleadoId }: { empleadoId: number | null }) {
 
   if (error) {
     return (
-      <section className="flex min-h-full flex-col items-center gap-4 bg-fondo px-8 py-10 font-inter text-texto">
+      <section className="flex flex-col items-center gap-4 bg-fondo px-8 py-10 font-inter text-texto">
+        <h2 id="titulo-empleado" className="sr-only">
+          {empleadoId === null ? 'Nuevo empleado' : 'Empleado'}
+        </h2>
         <p role="alert">{error}</p>
         <div className="flex gap-2.5">
           <button
@@ -128,8 +190,9 @@ function Carga({ empleadoId }: { empleadoId: number | null }) {
           >
             Probá de nuevo
           </button>
-          <button type="button" onClick={() => navigate('/admin/empleados')} className={`h-11 text-[15px] ${botonContorno}`}>
-            Volver a Empleados
+          <button type="button" onClick={() => contexto.alCerrar()} className={`h-11 text-[15px] ${botonContorno}`}>
+            <img src={iconoCancelar} alt="" width={20} height={20} />
+            Cerrar
           </button>
         </div>
       </section>
@@ -137,12 +200,15 @@ function Carga({ empleadoId }: { empleadoId: number | null }) {
   }
   if (!datos) {
     return (
-      <section className="min-h-full bg-fondo px-8 py-10 font-inter text-secundario">
+      <section className="bg-fondo px-8 py-10 font-inter text-secundario">
+        <h2 id="titulo-empleado" className="sr-only">
+          {empleadoId === null ? 'Nuevo empleado' : 'Empleado'}
+        </h2>
         <p className="text-center">{empleadoId === null ? 'Cargando…' : 'Cargando el empleado…'}</p>
       </section>
     )
   }
-  return <Campos datos={datos} />
+  return <Campos datos={datos} inicial={inicial} contexto={contexto} />
 }
 
 // "17 a 20" si son números seguidos, si no en lista: "1, 3 y Patio 2".
@@ -162,11 +228,9 @@ const mismasMesas = (a: number[], b: number[]) => a.length === b.length && a.eve
 type Campo = 'nombre' | 'rol' | 'pin' | 'usuario' | 'password' | 'turno'
 type Dialogo = 'blanqueo' | 'ausencia' | 'baja' | null
 
-function Campos({ datos }: { datos: Datos }) {
-  const navigate = useNavigate()
-  const location = useLocation()
+function Campos({ datos, inicial, contexto }: { datos: Datos; inicial: Inicial; contexto: Contexto }) {
+  const { alCerrar, alCrear, pedirCierreRef } = contexto
   const { mesas } = datos
-  const navegacion = (location.state as EstadoDeLaNavegacion | null) ?? {}
 
   // `empleado` es lo que tiene el back; los campos, lo que se ve. Se actualiza con cada respuesta.
   const [empleado, setEmpleado] = useState(datos.empleado)
@@ -185,16 +249,16 @@ function Campos({ datos }: { datos: Datos }) {
   const [mostrar, setMostrar] = useState(false)
   // Si se llega desde un alta a medias, el turno y las mesas que se habían elegido quedan como cambios sin guardar.
   const [turno, setTurno] = useState<EstadoDelTurno>(() =>
-    estadoDesde(navegacion.pendiente?.turnos ?? empleado?.turnos ?? []),
+    estadoDesde(inicial.pendiente?.turnos ?? empleado?.turnos ?? []),
   )
-  const [mesaIds, setMesaIds] = useState<number[]>(navegacion.pendiente?.mesaIds ?? empleado?.mesaIds ?? [])
+  const [mesaIds, setMesaIds] = useState<number[]>(inicial.pendiente?.mesaIds ?? empleado?.mesaIds ?? [])
 
   const [intentado, setIntentado] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [errorUsuario, setErrorUsuario] = useState<string | null>(null) // el 409 del usuario repetido
   const [errorTurnoDelBack, setErrorTurnoDelBack] = useState<string | null>(null) // el 400 de turnos que se pisan
-  const [aviso, setAviso] = useState<string | null>(navegacion.aviso ?? null)
-  const [exito, setExito] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(inicial.aviso ?? null)
+  const [exito, setExito] = useState<string | null>(inicial.exito ?? null)
   const [dialogo, setDialogo] = useState<Dialogo>(null)
   const [dandoDeBaja, setDandoDeBaja] = useState(false)
   const [salida, setSalida] = useState<{ continuar: () => void } | null>(null)
@@ -210,10 +274,11 @@ function Campos({ datos }: { datos: Datos }) {
     turno: useRef<HTMLDivElement>(null),
   }
 
-  // El aviso que vino en la navegación se limpia, para que no vuelva al recargar. El pendiente ya se usó arriba.
+  // Al abrir, el foco va al primer campo (como FormularioDeMesa). Dado de baja, el campo está deshabilitado y no lo toma.
   useEffect(() => {
-    if (location.state) navigate(location.pathname, { replace: true, state: null })
-  }, [location.state, location.pathname, navigate])
+    refs.nombre.current?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const esMozo = rol === 'MOZO'
   const turnos = turnosDe(turno)
@@ -271,14 +336,20 @@ function Campos({ datos }: { datos: Datos }) {
     if (salida) refSeguirAca.current?.focus()
   }, [salida])
 
-  function irA(destino: string, state?: EstadoDeLaNavegacion) {
-    if (hayCambios) pedirSalida(() => navigate(destino, { state }))
-    else navigate(destino, { state })
+  // La cruz, "Cancelar", Escape y el clic en el fondo. Mientras guarda, no se cierra.
+  function cerrar() {
+    if (guardandoRef.current) return
+    if (hayCambios) pedirSalida(() => alCerrar())
+    else alCerrar()
   }
 
-  function volverALaLista(texto?: string) {
-    navigate('/admin/empleados', { state: texto ? { aviso: texto } : undefined })
-  }
+  // El diálogo de afuera llama a la versión de este render, que sabe si hay cambios.
+  useEffect(() => {
+    pedirCierreRef.current = cerrar
+    return () => {
+      pedirCierreRef.current = null
+    }
+  })
 
   async function recargar(): Promise<EmpleadoDetalle | null> {
     if (!empleado) return null
@@ -342,7 +413,7 @@ function Campos({ datos }: { datos: Datos }) {
 
   // Primero el POST, que crea al empleado; después el turno y, si es mozo, las mesas. Si falla uno de los de después,
   // el empleado ya existe: se pasa a su edición con lo que faltó como cambios sin guardar, para que otro "Guardar"
-  // no lo cree dos veces.
+  // no lo cree dos veces. Si sale todo bien, también se pasa a su edición, con el PIN y el usuario a la vista (ST-39).
   async function guardarAlta() {
     const nom = nombre.trim()
     let creado: EmpleadoDetalle
@@ -370,16 +441,18 @@ function Campos({ datos }: { datos: Datos }) {
       if (elegidas.length > 0) await reemplazarMesas(creado.id, elegidas)
     } catch (err) {
       const falta = paso === 'turno' ? (elegidas.length > 0 ? 'el turno y las mesas' : 'el turno') : 'las mesas'
-      navigate(`/admin/empleados/${creado.id}`, {
-        replace: true, // "Atrás" no vuelve al alta
-        state: {
-          aviso: `Se dio de alta a ${nom}, pero falta guardar ${falta}: ${conPunto(textoDelError(err))} Revisalo y guardá de nuevo.`,
-          pendiente: { turnos, mesaIds: elegidas },
-        },
+      alCrear(creado.id, {
+        aviso: `Se dio de alta a ${nom}, pero falta guardar ${falta}: ${conPunto(textoDelError(err))} Revisalo y guardá de nuevo.`,
+        pendiente: { turnos, mesaIds: elegidas },
       })
       return
     }
-    volverALaLista(`Se dio de alta a ${nom}.`)
+    // La contraseña no se repite: la acaba de escribir el Admin.
+    alCrear(creado.id, {
+      exito: esMozo
+        ? `Se dio de alta a ${nom}. PIN inicial: ${pin} · usuario: ${usuario.trim()}. Dáselos en persona.`
+        : `Se dio de alta a ${nom}. PIN inicial: ${pin}. Dáselo en persona.`,
+    })
   }
 
   // Cada parte se manda solo si cambió. Si una falla, lo anterior ya quedó guardado y se dice.
@@ -411,7 +484,7 @@ function Campos({ datos }: { datos: Datos }) {
       if (statusDe(err) === 409 && !textoDelError(err).toLowerCase().includes('usuario')) void recargar()
       return
     }
-    volverALaLista(`Se guardaron los cambios de ${nom}.`)
+    alCerrar(`Se guardaron los cambios de ${nom}.`)
   }
 
   async function darDeBaja() {
@@ -434,16 +507,19 @@ function Campos({ datos }: { datos: Datos }) {
   const deshabilitado = guardando || soloLectura
 
   // Los diálogos van afuera del <form>: BlanquearPin y CargarAusencia tienen el suyo, y un form adentro de otro no vale.
+  // Quedan adentro del <dialog> del empleado y, con showModal, se apilan encima.
   return (
     <>
       <form
         onSubmit={guardar}
         noValidate
-        className="flex min-h-full flex-col gap-[18px] bg-fondo px-8 pt-7 pb-6 font-inter text-texto"
+        className="flex flex-col gap-[18px] bg-fondo px-8 pt-7 pb-6 font-inter text-texto"
       >
         <header className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5 leading-[normal]">
-            <h1 className="titulo truncate text-[25px]">{empleado ? empleado.nombre : 'Nuevo empleado'}</h1>
+            <h2 id="titulo-empleado" className="titulo truncate text-[25px]">
+              {empleado ? empleado.nombre : 'Nuevo empleado'}
+            </h2>
             <p className="text-[13px] text-secundario">
               {empleado
                 ? `Empleados y turnos › ${empleado.nombre} · ${ROL[empleado.rol]} · los cambios quedan en la auditoría`
@@ -452,12 +528,12 @@ function Campos({ datos }: { datos: Datos }) {
           </div>
           <button
             type="button"
-            onClick={() => irA('/admin/empleados')}
+            onClick={cerrar}
             disabled={guardando}
             className={`flex h-11 shrink-0 items-center justify-center gap-2 rounded-[14px] text-[15px] font-semibold underline disabled:opacity-[.38] ${foco}`}
           >
-            <img src={iconoVolver} alt="" width={20} height={20} />
-            Volver a Empleados
+            <img src={iconoCancelar} alt="" width={20} height={20} />
+            Cerrar
           </button>
         </header>
 
@@ -816,9 +892,9 @@ function Campos({ datos }: { datos: Datos }) {
 
         <div className="flex items-center justify-end gap-2.5">
           {soloLectura ? (
-            <button type="button" onClick={() => navigate('/admin/empleados')} className={`h-12 text-[15px] ${botonContorno}`}>
-              <img src={iconoVolver} alt="" width={20} height={20} />
-              Volver a Empleados
+            <button type="button" onClick={() => alCerrar()} className={`h-12 text-[15px] ${botonContorno}`}>
+              <img src={iconoCancelar} alt="" width={20} height={20} />
+              Cerrar
             </button>
           ) : (
             <>
@@ -833,7 +909,7 @@ function Campos({ datos }: { datos: Datos }) {
                   Dar de baja
                 </button>
               )}
-              <button type="button" onClick={() => irA('/admin/empleados')} disabled={guardando} className={`h-12 text-[15px] ${botonContorno}`}>
+              <button type="button" onClick={cerrar} disabled={guardando} className={`h-12 text-[15px] ${botonContorno}`}>
                 <img src={iconoCancelar} alt="" width={20} height={20} />
                 Cancelar
               </button>

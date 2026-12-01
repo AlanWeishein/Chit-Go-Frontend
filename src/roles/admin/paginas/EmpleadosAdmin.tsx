@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   darDeBajaEmpleado,
   listarEmpleados,
@@ -18,10 +18,12 @@ import iconoEditar from '../../../compartido/ui/iconos/pencil.svg'
 import iconoNuevo from '../../../compartido/ui/iconos/plus-blanco.svg'
 import AvisoDeFallo from '../../acceso/componentes/AvisoDeFallo'
 import ConfirmarBorrado from '../componentes/ConfirmarBorrado'
+import FormularioDeEmpleado from '../componentes/FormularioDeEmpleado'
 import { DIAS, ROL, horaCorta, resumenDeTurnos } from '../turnos'
 
 // Empleados y turnos (P-16, HU-14). Solo el Admin. El back pagina (el profe carga muchos con un INSERT) y trae solo
-// Mozo, Caja y Cocina; los dados de baja salen marcados y quedan de solo lectura.
+// Mozo, Caja y Cocina; los dados de baja salen marcados y quedan de solo lectura. El alta y la edición se abren en un
+// diálogo sobre la lista (ST-39), sin el id en la URL. Desde el Dashboard se llega con `state: { abrir: 'nuevo' }`.
 
 // El size que el back usa si no viene.
 const POR_PAGINA = 20
@@ -129,10 +131,11 @@ export default function EmpleadosAdmin() {
   const [datos, setDatos] = useState<Pagina<EmpleadoResumen> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [claveListo, setClaveListo] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<Aviso | null>(() => {
-    const texto = (location.state as { aviso?: string } | null)?.aviso
-    return texto ? { texto, error: false, vez: 0 } : null
-  })
+  const [aviso, setAviso] = useState<Aviso | null>(null)
+  // El empleado del diálogo: su id, o null para el alta. Sin diálogo, null afuera.
+  const [formulario, setFormulario] = useState<{ empleadoId: number | null } | null>(() =>
+    (location.state as { abrir?: string } | null)?.abrir === 'nuevo' ? { empleadoId: null } : null,
+  )
   const [aDarDeBaja, setADarDeBaja] = useState<EmpleadoResumen | null>(null)
   const [enviando, setEnviando] = useState(false)
 
@@ -163,11 +166,9 @@ export default function EmpleadosAdmin() {
       })
   }, [clave, page])
 
-  // El aviso que vino en el state de la navegación (del alta o la edición) se limpia, para que no vuelva al recargar.
+  // El pedido de abrir el alta (del Dashboard) se limpia, para que el diálogo no vuelva a abrirse al recargar.
   useEffect(() => {
-    if ((location.state as { aviso?: string } | null)?.aviso) {
-      navigate(location.pathname, { replace: true, state: null })
-    }
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -213,13 +214,14 @@ export default function EmpleadosAdmin() {
             auditoría
           </p>
         </div>
-        <Link
-          to="/admin/empleados/nuevo"
+        <button
+          type="button"
+          onClick={() => setFormulario({ empleadoId: null })}
           className={`flex h-11 shrink-0 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold whitespace-nowrap text-texto-boton ${foco}`}
         >
           <img src={iconoNuevo} alt="" width={20} height={20} />
           Nuevo empleado
-        </Link>
+        </button>
       </header>
 
       {aviso &&
@@ -298,10 +300,15 @@ export default function EmpleadosAdmin() {
                       <td className="px-2.5">
                         {e.activo && (
                           <div className="flex items-center justify-end gap-5">
-                            <Link to={`/admin/empleados/${e.id}`} aria-label={`Editar a ${e.nombre}`} className={botonDeFila}>
+                            <button
+                              type="button"
+                              onClick={() => setFormulario({ empleadoId: e.id })}
+                              aria-label={`Editar a ${e.nombre}`}
+                              className={botonDeFila}
+                            >
                               <img src={iconoEditar} alt="" width={20} height={20} />
                               Editar
-                            </Link>
+                            </button>
                             <button
                               type="button"
                               onClick={() => setADarDeBaja(e)}
@@ -344,6 +351,19 @@ export default function EmpleadosAdmin() {
 
           <GrillaDeTurnos empleados={filas} />
         </>
+      )}
+
+      {formulario && (
+        <FormularioDeEmpleado
+          key={formulario.empleadoId ?? 'nuevo'}
+          empleadoId={formulario.empleadoId}
+          alCerrar={(texto) => {
+            setFormulario(null)
+            if (texto) avisar(texto)
+            // Se vuelve a pedir siempre: aunque se cierre sin guardar, pudo haber un alta, un blanqueo o una ausencia.
+            setIntento((n) => n + 1)
+          }}
+        />
       )}
 
       {aDarDeBaja && (
