@@ -5,10 +5,12 @@ import { empezarPedido, marcarListo, obtenerCola, type VistaDeCocina } from '../
 import { statusDe, textoDelError } from '../../../compartido/api/errores'
 import { useSesion } from '../../../compartido/sesion/SesionContext'
 import iconoAlerta from '../../../compartido/ui/iconos/alert.svg'
+import iconoDisponibilidad from '../../../compartido/ui/iconos/box.svg'
 import iconoSalir from '../../../compartido/ui/iconos/logout.svg'
 import iconoUsuarios from '../../../compartido/ui/iconos/users.svg'
 import iconoCerrar from '../../../compartido/ui/iconos/x.svg'
 import { useEnVivo } from '../../../compartido/ws/useEnVivo'
+import PanelDeDisponibilidad from '../componentes/PanelDeDisponibilidad'
 import TarjetaCocina, { type ColumnaDeCocina } from '../componentes/TarjetaCocina'
 import { hora, useAhora } from '../tiempo'
 
@@ -28,6 +30,9 @@ const LLAMADA: Partial<Record<ColumnaDeCocina, (id: number) => Promise<void>>> =
 
 const AVISO_MS = 5000
 
+// box.svg trae el trazo en `secundario`: se usa como máscara y el color lo pone el token, como en MarcoCaja.
+const mascaraDisponibilidad = `url("${iconoDisponibilidad}") center / contain no-repeat`
+
 export default function ColaCocina() {
   const { sesion, cerrar } = useSesion()
   const [vista, setVista] = useState<VistaDeCocina | null>(null)
@@ -35,6 +40,7 @@ export default function ColaCocina() {
   // `vez` cambia con cada aviso, así uno igual al anterior vuelve a contar los 5 segundos desde cero.
   const [aviso, setAviso] = useState<{ texto: string; vez: number } | null>(null)
   const [saliendo, setSaliendo] = useState(false)
+  const [panelAbierto, setPanelAbierto] = useState(false)
   const ahora = useAhora()
   // Si salen dos pedidos de la cola seguidos, vale solo la respuesta del último: una vieja que llega tarde no pisa.
   const ultimoPedido = useRef(0)
@@ -139,6 +145,22 @@ export default function ColaCocina() {
         </div>
 
         <div className="flex items-center gap-5">
+          {/* La disponibilidad de los platos (ST-38): abre el panel de la derecha. Sin contador de platos apagados,
+              porque Cocina no se entera cuando el Admin apaga uno y el número podía quedar viejo. */}
+          <button
+            type="button"
+            onClick={() => setPanelAbierto(true)}
+            aria-haspopup="dialog"
+            className={`flex h-11 shrink-0 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold whitespace-nowrap text-primario ${foco}`}
+          >
+            <span
+              aria-hidden="true"
+              className="size-[18px] shrink-0 bg-primario"
+              style={{ mask: mascaraDisponibilidad, WebkitMask: mascaraDisponibilidad }}
+            />
+            Disponibilidad
+          </button>
+
           <button
             type="button"
             onClick={salir}
@@ -228,6 +250,8 @@ export default function ColaCocina() {
           ))}
         </main>
       )}
+
+      {panelAbierto && <PanelDeDisponibilidad alCerrar={() => setPanelAbierto(false)} />}
     </div>
   )
 }

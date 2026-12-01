@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cancelarPedidos } from '../api/caja'
 import { statusDe, textoDelError } from '../api/errores'
 import { cambiarDisponibilidad, type PedidoAfectado } from '../api/platos'
-import DialogoAfectados from '../../roles/caja/componentes/DialogoAfectados'
+import DialogoAfectados from './DialogoAfectados'
 
 interface Dialogo {
   platoId: number
@@ -14,8 +14,9 @@ interface Dialogo {
 }
 
 // Prender o apagar un plato y, si al apagarlo hay pedidos afectados, el diálogo P-10b con la cancelación en bloque.
-// Lo usan la disponibilidad rápida (Caja y Admin) y la carta del Admin (P-14). Cada pantalla pone su lista: `alTerminar`
-// es la función que la vuelve a pedir, y el hook la llama después de cada cambio.
+// Lo usan la lista de disponibilidad (useListaDeDisponibilidad: el panel de Cocina y P-10c del Admin) y la carta del
+// Admin (P-14). Cada pantalla pone su lista: `alTerminar` es la función que la vuelve a pedir, y el hook la llama
+// después de cada cambio.
 export function useCambioDeDisponibilidad(alTerminar: () => unknown) {
   const [cambiando, setCambiando] = useState<number | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)

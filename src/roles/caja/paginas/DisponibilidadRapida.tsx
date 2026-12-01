@@ -1,79 +1,41 @@
-import { useEffect, useRef, useState } from 'react'
-import { textoDelError } from '../../../compartido/api/errores'
-import { listarPlatos, type PlatoConDisponibilidad } from '../../../compartido/api/platos'
+import { useState } from 'react'
 import iconoNoDisponible from '../../../compartido/ui/iconos/ban.svg'
 import iconoDisponible from '../../../compartido/ui/iconos/check-14.svg'
 import iconoBuscar from '../../../compartido/ui/iconos/search-18.svg'
 import FiltroDeCategorias from '../../../compartido/ui/FiltroDeCategorias'
 import InterruptorDeDisponibilidad from '../../../compartido/ui/InterruptorDeDisponibilidad'
-import { normalizar } from '../../../compartido/ui/normalizar'
 import Paginacion from '../../../compartido/ui/Paginacion'
-import { useCambioDeDisponibilidad } from '../../../compartido/ui/useCambioDeDisponibilidad'
+import { useListaDeDisponibilidad } from '../../../compartido/ui/useListaDeDisponibilidad'
 import AvisoDeFallo from '../../acceso/componentes/AvisoDeFallo'
 
 const rotulo = 'text-[11px] leading-[normal] font-semibold tracking-[0.66px] text-secundario uppercase'
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
 const POR_PAGINA = 12
 
-// Se usa en Caja (adentro de MarcoCaja) y en el Admin (adentro de MarcoAdmin, P-10c): no depende del marco.
-// El Admin le pasa su propio subtítulo. El switch y el diálogo de pedidos afectados son los de compartido/ui,
-// que usa también la carta del Admin (P-14).
+// La vista de tabla de la disponibilidad, la del Admin (P-10c, adentro de MarcoAdmin). Desde la ST-38 Caja ya no la
+// tiene: la disponibilidad pasó a Cocina, que la ve en un panel (PanelDeDisponibilidad). La lógica de la lista es de
+// useListaDeDisponibilidad; acá quedan la tabla y las páginas.
 export default function DisponibilidadRapida({
   subtitulo = 'Apagar un plato lo saca del menú de los clientes al instante.',
 }: {
   subtitulo?: string
 }) {
-  const [platos, setPlatos] = useState<PlatoConDisponibilidad[] | null>(null)
-  const [errorLista, setErrorLista] = useState<string | null>(null)
-  const [busqueda, setBusqueda] = useState('')
-  const [categoriaId, setCategoriaId] = useState<number | null>(null)
+  const lista = useListaDeDisponibilidad()
+  const { platos, error: errorLista, recargar, categorias, categoriaElegida, filtrados } = lista
+  const { alternar, cambiando, aviso, exito, dialogo, refDelSwitch } = lista
   const [pagina, setPagina] = useState(0)
-  const ultimoPedido = useRef(0)
-
-  function recargar() {
-    const numero = ++ultimoPedido.current
-    return listarPlatos()
-      .then((lista) => {
-        if (numero !== ultimoPedido.current) return
-        setPlatos(lista)
-        setErrorLista(null)
-      })
-      .catch((err) => {
-        if (numero === ultimoPedido.current) setErrorLista(textoDelError(err))
-      })
-  }
-
-  useEffect(() => {
-    recargar()
-  }, [])
-
-  const { alternar, cambiando, aviso, exito, dialogo, refDelSwitch } = useCambioDeDisponibilidad(recargar)
 
   // Buscar o cambiar de categoría vuelve a la primera página. Prender o apagar un plato no: `recargar` solo cambia
   // `platos`, así que la página se mantiene.
   function buscar(texto: string) {
-    setBusqueda(texto)
+    lista.setBusqueda(texto)
     setPagina(0)
   }
   function elegirCategoria(id: number | null) {
-    setCategoriaId(id)
+    lista.setCategoriaId(id)
     setPagina(0)
   }
 
-  const todas = platos ?? []
-  const categorias: { id: number; nombre: string }[] = []
-  for (const p of todas) {
-    if (!categorias.some((c) => c.id === p.categoria.id)) categorias.push(p.categoria)
-  }
-  // Si la categoría elegida ya no tiene platos (se dio de baja el último y la lista se recargó), el filtro vuelve a
-  // "Todas".
-  const categoriaElegida = categorias.some((c) => c.id === categoriaId) ? categoriaId : null
-  const texto = normalizar(busqueda.trim())
-  const filtrados = todas.filter(
-    (p) =>
-      (categoriaElegida === null || p.categoria.id === categoriaElegida) &&
-      (texto === '' || normalizar(p.nombre).includes(texto)),
-  )
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA))
   // Si la lista se achica al recargar, la página no se queda más allá de la última.
   const paginaActual = Math.min(pagina, totalPaginas - 1)
@@ -96,7 +58,7 @@ export default function DisponibilidadRapida({
           />
           <input
             type="search"
-            value={busqueda}
+            value={lista.busqueda}
             onChange={(e) => buscar(e.target.value)}
             placeholder="Buscar plato"
             aria-label="Buscar plato"
@@ -125,7 +87,7 @@ export default function DisponibilidadRapida({
             Probá de nuevo
           </button>
         </div>
-      ) : todas.length === 0 ? (
+      ) : platos?.length === 0 ? (
         <p className="py-10 text-center text-secundario">Todavía no hay platos en la carta.</p>
       ) : (
         <>

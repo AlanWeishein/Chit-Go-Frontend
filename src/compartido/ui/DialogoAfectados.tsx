@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
-import type { PedidoAfectado } from '../../../compartido/api/platos'
-import iconoVolver from '../../../compartido/ui/iconos/arrow-l-primario.svg'
-import iconoAprobado from '../../../compartido/ui/iconos/check-14.svg'
-import iconoEspera from '../../../compartido/ui/iconos/clock.svg'
-import iconoCancelar from '../../../compartido/ui/iconos/x-blanco.svg'
-import AvisoDeFallo from '../../acceso/componentes/AvisoDeFallo'
+import type { PedidoAfectado } from '../api/platos'
+import iconoVolver from './iconos/arrow-l-primario.svg'
+import iconoAprobado from './iconos/check-14.svg'
+import iconoEspera from './iconos/clock.svg'
+import iconoCancelar from './iconos/x-blanco.svg'
+import AvisoDeFallo from '../../roles/acceso/componentes/AvisoDeFallo'
 
 const ESTADOS: Record<PedidoAfectado['estado'], { texto: string; icono: string }> = {
   PENDIENTE_APROBACION: { texto: 'En espera', icono: iconoEspera },

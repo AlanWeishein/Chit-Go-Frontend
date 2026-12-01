@@ -6,7 +6,6 @@ import { useCallback, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useSesion } from '../../../compartido/sesion/SesionContext'
 import BarraMesasSinMozo from '../../../compartido/ui/BarraMesasSinMozo'
-import iconoDisponibilidad from '../../../compartido/ui/iconos/box.svg'
 import iconoAprobacion from '../../../compartido/ui/iconos/check-18.svg'
 import iconoAprobados from '../../../compartido/ui/iconos/chef-18.svg'
 import iconoSalir from '../../../compartido/ui/iconos/logout.svg'
@@ -20,7 +19,6 @@ import { useColaDeAprobacion } from '../useColaDeAprobacion'
 const secciones = [
   { a: '/caja/pedidos', texto: 'Aprobación', icono: iconoAprobacion },
   { a: '/caja/cuentas', texto: 'Cuentas', icono: iconoCuentas },
-  { a: '/caja/disponibilidad', texto: 'Disponibilidad rápida', icono: iconoDisponibilidad },
   { a: '/caja/aprobados', texto: 'Pedidos aprobados', icono: iconoAprobados },
 ]
 
@@ -86,7 +84,7 @@ export default function MarcoCaja() {
               to={s.a}
               className={({ isActive }) =>
                 // El borde del ítem abierto corre el contenido 1.5 px, como en el Mockup; los otros lo compensan
-                // con el padding para que "Disponibilidad rápida" entre en un renglón.
+                // con el padding para que el texto no salte al abrirse.
                 `flex h-11 items-center gap-2.5 rounded-[10px] border-[1.5px] text-[13px] whitespace-nowrap ${foco} ${
                   isActive ? 'border-primario bg-tarjeta px-3 font-medium' : 'border-transparent px-[10.5px]'
                 }`
