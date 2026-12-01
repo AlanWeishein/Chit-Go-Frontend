@@ -207,7 +207,7 @@ function Barras({ barras }: { barras: Barra[] }) {
 
 // `state` le pide a la pantalla que abra su diálogo de alta (ST-39): el alta no tiene ruta propia.
 const ACCESOS: { a: string; texto: string; icono: string; state?: { abrir: 'nuevo' } }[] = [
-  { a: '/admin/menu/nuevo', texto: 'Nuevo plato', icono: iconoMas },
+  { a: '/admin/menu', texto: 'Nuevo plato', icono: iconoMas, state: { abrir: 'nuevo' } },
   { a: '/admin/disponibilidad', texto: 'Plato no disponible', icono: iconoBaja },
   { a: '/admin/mesas', texto: 'Nueva mesa', icono: iconoMas },
   { a: '/admin/mesas', texto: 'Imprimir QR', icono: iconoImprimir },

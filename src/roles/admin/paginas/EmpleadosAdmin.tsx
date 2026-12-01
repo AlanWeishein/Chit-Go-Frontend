@@ -132,9 +132,9 @@ export default function EmpleadosAdmin() {
   const [error, setError] = useState<string | null>(null)
   const [claveListo, setClaveListo] = useState<string | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
-  // El empleado del diálogo: su id, o null para el alta. Sin diálogo, null afuera.
-  const [formulario, setFormulario] = useState<{ empleadoId: number | null } | null>(() =>
-    (location.state as { abrir?: string } | null)?.abrir === 'nuevo' ? { empleadoId: null } : null,
+  // El empleado del diálogo: su id, o null para el alta. Sin diálogo, null afuera. `desdeAfuera`: lo abrió el Dashboard.
+  const [formulario, setFormulario] = useState<{ empleadoId: number | null; desdeAfuera?: boolean } | null>(() =>
+    (location.state as { abrir?: string } | null)?.abrir === 'nuevo' ? { empleadoId: null, desdeAfuera: true } : null,
   )
   const [aDarDeBaja, setADarDeBaja] = useState<EmpleadoResumen | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -142,6 +142,8 @@ export default function EmpleadosAdmin() {
   const ultimoPedido = useRef(0) // vale solo la última respuesta
   const enviandoRef = useRef(false) // el estado llega un render tarde: la ref corta el doble toque
   const vez = useRef(0)
+  const refNuevo = useRef<HTMLButtonElement>(null)
+  const focoANuevo = useRef(false)
 
   const clave = `${page}|${intento}`
   const cargando = claveListo !== clave
@@ -179,6 +181,14 @@ export default function EmpleadosAdmin() {
     return () => clearTimeout(id)
   }, [aviso])
 
+  // Si el diálogo lo abrió el Dashboard, el botón que lo abrió ya no está: al cerrar, el foco va a "Nuevo empleado".
+  // Corre después de que el diálogo devuelve el foco, que en ese caso queda en el body.
+  useEffect(() => {
+    if (formulario || !focoANuevo.current) return
+    focoANuevo.current = false
+    refNuevo.current?.focus()
+  }, [formulario])
+
   async function confirmarBaja() {
     if (!aDarDeBaja || enviandoRef.current) return
     enviandoRef.current = true
@@ -215,6 +225,7 @@ export default function EmpleadosAdmin() {
           </p>
         </div>
         <button
+          ref={refNuevo}
           type="button"
           onClick={() => setFormulario({ empleadoId: null })}
           className={`flex h-11 shrink-0 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold whitespace-nowrap text-texto-boton ${foco}`}
@@ -358,6 +369,7 @@ export default function EmpleadosAdmin() {
           key={formulario.empleadoId ?? 'nuevo'}
           empleadoId={formulario.empleadoId}
           alCerrar={(texto) => {
+            focoANuevo.current = !!formulario.desdeAfuera
             setFormulario(null)
             if (texto) avisar(texto)
             // Se vuelve a pedir siempre: aunque se cierre sin guardar, pudo haber un alta, un blanqueo o una ausencia.
