@@ -205,12 +205,13 @@ function Barras({ barras }: { barras: Barra[] }) {
   )
 }
 
-const ACCESOS = [
-  { a: '/admin/menu/nuevo', texto: 'Nuevo plato', icono: iconoMas },
+// `state` le pide a la pantalla que abra su diálogo de alta (ST-39): el alta no tiene ruta propia.
+const ACCESOS: { a: string; texto: string; icono: string; state?: { abrir: 'nuevo' } }[] = [
+  { a: '/admin/menu', texto: 'Nuevo plato', icono: iconoMas, state: { abrir: 'nuevo' } },
   { a: '/admin/disponibilidad', texto: 'Plato no disponible', icono: iconoBaja },
   { a: '/admin/mesas', texto: 'Nueva mesa', icono: iconoMas },
   { a: '/admin/mesas', texto: 'Imprimir QR', icono: iconoImprimir },
-  { a: '/admin/empleados/nuevo', texto: 'Nuevo empleado', icono: iconoMas },
+  { a: '/admin/empleados', texto: 'Nuevo empleado', icono: iconoMas, state: { abrir: 'nuevo' } },
 ]
 
 export default function DashboardAdmin() {
@@ -409,7 +410,7 @@ export default function DashboardAdmin() {
         <ul className="flex flex-wrap gap-2.5">
           {ACCESOS.map((a) => (
             <li key={a.texto}>
-              <Link to={a.a} className={botonContorno}>
+              <Link to={a.a} state={a.state} className={botonContorno}>
                 <Icono src={a.icono} />
                 {a.texto}
               </Link>

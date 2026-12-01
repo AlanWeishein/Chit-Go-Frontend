@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   listarCategorias,
   listarPlatosAdmin,
@@ -22,6 +22,7 @@ import { normalizar } from '../../../compartido/ui/normalizar'
 import { useCambioDeDisponibilidad } from '../../../compartido/ui/useCambioDeDisponibilidad'
 import AvisoDeFallo from '../../acceso/componentes/AvisoDeFallo'
 import { cantidadDePlatos, precio } from '../../cliente/formato'
+import FormularioDePlato from '../componentes/FormularioDePlato'
 
 const POR_PAGINA = 7
 
@@ -43,16 +44,35 @@ function ImagenDelPlato({ url }: { url: string | null }) {
   )
 }
 
+// `vez` cambia siempre: dos avisos iguales seguidos vuelven a contar los 5 segundos.
+interface Aviso {
+  texto: string
+  vez: number
+}
+
 // P-14, la carta del Admin (HU-12). La lista es la completa de GET /admin/platos y el filtro y el paginado se hacen
-// acá, en el navegador. El switch de disponible y el diálogo de pedidos afectados son los de la P-10.
+// acá, en el navegador. El switch de disponible y el diálogo de pedidos afectados son los de la P-10. El alta y la
+// edición se abren en un diálogo sobre la carta (ST-39), sin el id en la URL. Desde el Dashboard se llega con
+// `state: { abrir: 'nuevo' }`.
 export default function CartaAdmin() {
+  const location = useLocation()
+  const navigate = useNavigate()
+
   const [platos, setPlatos] = useState<PlatoAdmin[] | null>(null)
   const [categorias, setCategorias] = useState<CategoriaAdmin[]>([])
   const [errorLista, setErrorLista] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [categoriaId, setCategoriaId] = useState<number | null>(null)
   const [pagina, setPagina] = useState(0)
+  // El plato del diálogo, o null para el alta. Sin diálogo, null afuera. `desdeAfuera`: lo abrió el Dashboard.
+  const [formulario, setFormulario] = useState<{ plato: PlatoAdmin | null; desdeAfuera?: boolean } | null>(() =>
+    (location.state as { abrir?: string } | null)?.abrir === 'nuevo' ? { plato: null, desdeAfuera: true } : null,
+  )
+  const [avisoDelFormulario, setAvisoDelFormulario] = useState<Aviso | null>(null)
   const ultimoPedido = useRef(0)
+  const vez = useRef(0)
+  const refNuevo = useRef<HTMLButtonElement>(null)
+  const focoANuevo = useRef(false)
 
   function recargar() {
     const numero = ++ultimoPedido.current
@@ -71,6 +91,27 @@ export default function CartaAdmin() {
   useEffect(() => {
     recargar()
   }, [])
+
+  // El pedido de abrir el alta (del Dashboard) se limpia, para que el diálogo no vuelva a abrirse al recargar.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // El aviso se va solo a los 5 segundos.
+  useEffect(() => {
+    if (!avisoDelFormulario) return
+    const id = setTimeout(() => setAvisoDelFormulario(null), 5000)
+    return () => clearTimeout(id)
+  }, [avisoDelFormulario])
+
+  // Si el diálogo lo abrió el Dashboard, el botón que lo abrió ya no está: al cerrar, el foco va a "Nuevo plato".
+  // Corre después de que el diálogo devuelve el foco, que en ese caso queda en el body.
+  useEffect(() => {
+    if (formulario || !focoANuevo.current) return
+    focoANuevo.current = false
+    refNuevo.current?.focus()
+  }, [formulario])
 
   const { alternar, cambiando, aviso, exito, dialogo, refDelSwitch } = useCambioDeDisponibilidad(recargar)
 
@@ -114,17 +155,28 @@ export default function CartaAdmin() {
             <img src={iconoCategorias} alt="" width={20} height={20} />
             Categorías
           </Link>
-          <Link
-            to="/admin/menu/nuevo"
+          <button
+            ref={refNuevo}
+            type="button"
+            onClick={() => setFormulario({ plato: null })}
             className={`flex h-11 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton ${foco}`}
           >
             <img src={iconoNuevo} alt="" width={20} height={20} />
             Nuevo plato
-          </Link>
+          </button>
         </div>
       </header>
 
       {aviso && <AvisoDeFallo>{aviso}</AvisoDeFallo>}
+      {avisoDelFormulario && (
+        <p
+          key={avisoDelFormulario.vez}
+          role="status"
+          className="rounded-[14px] border-[1.5px] border-primario bg-tarjeta p-3 text-[15px] font-semibold"
+        >
+          {avisoDelFormulario.texto}
+        </p>
+      )}
       {exito && (
         <p role="status" className="rounded-[14px] border-[1.5px] border-primario bg-tarjeta p-3 text-[15px] font-semibold">
           {exito}
@@ -246,14 +298,15 @@ export default function CartaAdmin() {
                           />
                         </td>
                         <td className="px-2.5">
-                          <Link
-                            to={`/admin/menu/${p.id}`}
+                          <button
+                            type="button"
+                            onClick={() => setFormulario({ plato: p })}
                             aria-label={`Editar ${p.nombre}`}
-                            className={`flex h-11 items-center justify-center gap-2 rounded-[14px] text-[15px] font-semibold underline ${foco}`}
+                            className={`flex h-11 w-full items-center justify-center gap-2 rounded-[14px] text-[15px] font-semibold underline ${foco}`}
                           >
                             <img src={iconoEditar} alt="" width={20} height={20} />
                             Editar
-                          </Link>
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -289,6 +342,20 @@ export default function CartaAdmin() {
             </>
           )}
         </>
+      )}
+
+      {formulario && (
+        <FormularioDePlato
+          key={formulario.plato?.id ?? 'nuevo'}
+          plato={formulario.plato}
+          alCerrar={(texto) => {
+            focoANuevo.current = !!formulario.desdeAfuera
+            setFormulario(null)
+            if (texto) setAvisoDelFormulario({ texto, vez: ++vez.current })
+            // Se vuelve a pedir siempre: aunque se cierre sin guardar, pudo haber un alta a medias o una foto subida.
+            recargar()
+          }}
+        />
       )}
 
       {dialogo}

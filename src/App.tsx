@@ -35,12 +35,10 @@ import MarcoAdmin from './roles/admin/componentes/MarcoAdmin'
 import CartaAdmin from './roles/admin/paginas/CartaAdmin'
 import CategoriasYEtiquetas from './roles/admin/paginas/CategoriasYEtiquetas'
 import DashboardAdmin from './roles/admin/paginas/DashboardAdmin'
-import FormularioDePlato from './roles/admin/paginas/FormularioDePlato'
 import InicioDelAdmin from './roles/admin/paginas/InicioDelAdmin'
 import AdministradoresAdmin from './roles/admin/paginas/AdministradoresAdmin'
 import GestionMesasPage from './roles/admin/paginas/GestionMesasPage'
 import EmpleadosAdmin from './roles/admin/paginas/EmpleadosAdmin'
-import FormularioDeEmpleado from './roles/admin/componentes/FormularioDeEmpleado'
 import ConfiguracionAdmin from './roles/admin/paginas/ConfiguracionAdmin'
 import ReportesAdmin from './roles/admin/paginas/ReportesAdmin'
 import AuditoriaAdmin from './roles/admin/paginas/AuditoriaAdmin'
@@ -125,17 +123,15 @@ export default function App() {
         <Route index element={<InicioDelAdmin />} />
         {/* El Dashboard (P-13, ST-34). */}
         <Route path="dashboard" element={<SoloPara roles={SOLO_ADMIN}><DashboardAdmin /></SoloPara>} />
-        {/* La carta (P-14, HU-12). El alta y la edición (P-14b) y las categorías (P-14c) cuelgan de acá. */}
+        {/* La carta (P-14, HU-12). El alta y la edición (P-14b) se abren en un diálogo sobre la carta, sin ruta
+            propia (ST-39). Las categorías (P-14c) cuelgan de acá. */}
         <Route path="menu" element={<SoloPara roles={SOLO_ADMIN}><CartaAdmin /></SoloPara>} />
         <Route path="menu/categorias" element={<SoloPara roles={SOLO_ADMIN}><CategoriasYEtiquetas /></SoloPara>} />
-        <Route path="menu/nuevo" element={<SoloPara roles={SOLO_ADMIN}><FormularioDePlato /></SoloPara>} />
-        <Route path="menu/:platoId" element={<SoloPara roles={SOLO_ADMIN}><FormularioDePlato /></SoloPara>} />
         {/* Mesas y QR (P-15) y el QR impreso (P-38), HU-13. */}
         <Route path="mesas" element={<SoloPara roles={SOLO_ADMIN}><GestionMesasPage /></SoloPara>} />
-        {/* Empleados y turnos (P-16), HU-14. El alta (P-23 y P-23b) y la edición (P-23c y P-23d) cuelgan de acá. */}
+        {/* Empleados y turnos (P-16), HU-14. El alta (P-23 y P-23b) y la edición (P-23c y P-23d) se abren en un
+            diálogo sobre la lista, sin ruta propia (ST-39). */}
         <Route path="empleados" element={<SoloPara roles={SOLO_ADMIN}><EmpleadosAdmin /></SoloPara>} />
-        <Route path="empleados/nuevo" element={<SoloPara roles={SOLO_ADMIN}><FormularioDeEmpleado /></SoloPara>} />
-        <Route path="empleados/:empleadoId" element={<SoloPara roles={SOLO_ADMIN}><FormularioDeEmpleado /></SoloPara>} />
         {/* Reportes (P-17) y auditoría (P-18), HU-15. Las ven los dos roles; cada uno pide a su ruta del back. */}
         <Route path="reportes" element={<SoloPara roles={LOS_DOS}><ReportesAdmin /></SoloPara>} />
         <Route path="auditoria" element={<SoloPara roles={LOS_DOS}><AuditoriaAdmin /></SoloPara>} />
