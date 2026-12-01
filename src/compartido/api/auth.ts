@@ -25,6 +25,7 @@ export interface Sesion {
 export interface Usuario {
   id: number
   nombre: string
+  pideContrasena: boolean // true solo para los mozos: sin su cookie de dispositivo, van directo a P-32
 }
 
 // GET /public/staff/{tokenStaff}
@@ -33,7 +34,7 @@ export interface DatosStaff {
   usuarios: Usuario[]
 }
 
-// GET /auth/dispositivo y POST /auth/mozo/login: el mozo que validó su contraseña en este navegador
+// GET /auth/dispositivo: el mozo que validó su contraseña en este navegador
 export interface Dispositivo {
   id: number
   nombre: string
@@ -135,7 +136,7 @@ async function conTraduccion<T>(endpoint: Endpoint, pedido: () => Promise<T>): P
 
    Datos de prueba (token de staff: cualquiera; con "invalido" da 404):
    - PIN:   Carla (CAJA) 2468 · Marcos (COCINA) 1357
-            Juan (MOZO): siempre pide usuario y contraseña (CONTRASENA_REQUERIDA), como un mozo sin cookie de dispositivo
+            Juan (MOZO): la lista lo marca con pideContrasena y va directo a P-32; si llega al PIN, CONTRASENA_REQUERIDA
             Lucía (COCINA) 0000: da 403 CREDENCIAL_PROVISORIA
             5 PIN incorrectos seguidos de un usuario y el siguiente intento da 423 (bloqueado)
    - Admin: admin@laesquina.test / admin1234 (ADMIN) · dueno@laesquina.test / dueno1234 (GERENTE_DUENO, local null) */
@@ -143,7 +144,7 @@ export const USAR_MOCKS = import.meta.env.DEV && import.meta.env.VITE_MOCKS === 
 
 const LOCAL_MOCK: Local = { id: 1, nombre: 'La Esquina' }
 
-interface UsuarioMock extends Usuario {
+interface UsuarioMock extends Omit<Usuario, 'pideContrasena'> {
   rol: Rol
   pin: string
   provisoria?: boolean
@@ -155,7 +156,7 @@ const USUARIOS_MOCK: UsuarioMock[] = [
   { id: 4, nombre: 'Lucía', rol: 'COCINA', pin: '0000', provisoria: true },
 ]
 
-interface AdminMock extends Usuario {
+interface AdminMock extends Omit<Usuario, 'pideContrasena'> {
   rol: Rol
   email: string
   password: string
@@ -208,7 +209,10 @@ function nuevaSesionMock(base: { id: number; nombre: string; rol: Rol; local: Lo
 async function mockDatosStaff(tokenStaff: string): Promise<DatosStaff> {
   await pausa(300)
   if (tokenStaff === 'invalido') throw problema(404, 'Not Found', 'QR de staff inexistente')
-  return { nombreLocal: LOCAL_MOCK.nombre, usuarios: USUARIOS_MOCK.map(({ id, nombre }) => ({ id, nombre })) }
+  return {
+    nombreLocal: LOCAL_MOCK.nombre,
+    usuarios: USUARIOS_MOCK.map(({ id, nombre, rol }) => ({ id, nombre, pideContrasena: rol === 'MOZO' })),
+  }
 }
 
 async function mockLoginPin(tokenStaff: string, usuarioId: number, pin: string): Promise<Sesion> {
@@ -280,10 +284,11 @@ export async function obtenerDispositivo(): Promise<Dispositivo | null> {
   }
 }
 
-// POST /auth/mozo/login (P-32). No abre la sesión: deja la cookie de dispositivo y después va el PIN.
-export function loginMozo(tokenStaff: string, nombreUsuario: string, password: string): Promise<Dispositivo> {
+// POST /auth/mozo/login (P-32). Deja la cookie de dispositivo y la de sesión, y devuelve la sesión, como /auth/pin.
+// No tiene mock: con VITE_MOCKS=true también va al back.
+export function loginMozo(tokenStaff: string, nombreUsuario: string, password: string): Promise<Sesion> {
   return conTraduccion('mozo', () =>
-    api<Dispositivo>('/auth/mozo/login', {
+    api<Sesion>('/auth/mozo/login', {
       method: 'POST',
       body: JSON.stringify({ tokenStaff, nombreUsuario, password }),
     }),

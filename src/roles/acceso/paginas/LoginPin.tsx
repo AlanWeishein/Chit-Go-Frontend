@@ -1,7 +1,9 @@
 // P-04 / P-04b: login con nombre y PIN para Mozo, Caja y Cocina. Ruta: /staff/:token
-// El mozo con su cookie de dispositivo va directo a su PIN; sin ella, el PIN da CONTRASENA_REQUERIDA y sigue P-32.
+// El mozo con su cookie de dispositivo va directo a su PIN; sin ella (o con la de otro mozo), al tocar su nombre va
+// directo a P-32, y la contraseña abre la sesión (ST-37). Si el PIN igual da CONTRASENA_REQUERIDA, también sigue P-32.
 // Con `caja` es la entrada de la tablet de Caja (P-22b, P-22 y P-22c). Ruta: /staff/:token/caja
 // Es la misma pantalla con otro marco: la lista siempre se ve (no salta al PIN del mozo del dispositivo).
+// En Caja no se pregunta por el dispositivo, así que todos van al PIN y el mozo sin cookie llega a P-32 por el back.
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -47,6 +49,8 @@ export default function LoginPin({ caja = false }: { caja?: boolean }) {
 
   const [staff, setStaff] = useState<DatosStaff | null>(null)
   const [elegido, setElegido] = useState<Usuario | null>(null)
+  // El id del mozo de la cookie de dispositivo de este navegador, o null si no hay (siempre null en Caja).
+  const [mozoDelDispositivo, setMozoDelDispositivo] = useState<number | null>(null)
   const [pidiendoContrasena, setPidiendoContrasena] = useState(false)
   const [pin, setPin] = useState('')
   const [fallo, setFallo] = useState<FalloLogin | null>(null)
@@ -63,6 +67,7 @@ export default function LoginPin({ caja = false }: { caja?: boolean }) {
         if (!activo) return
         recordarTokenStaff(token)
         setStaff(datos)
+        setMozoDelDispositivo(dispositivo?.id ?? null)
         const mozo = dispositivo && datos.usuarios.find((u) => u.id === dispositivo.id)
         if (mozo) setElegido(mozo)
       })
@@ -133,15 +138,7 @@ export default function LoginPin({ caja = false }: { caja?: boolean }) {
       {fallo && !enPin && <AvisoDeFallo className={caja ? 'mb-5' : 'mb-4'}>{textoDeFallo(fallo)}</AvisoDeFallo>}
 
       {pidiendoContrasena ? (
-        <FormularioMozo
-          tokenStaff={token}
-          onHabilitado={(mozo) => {
-            setElegido({ id: mozo.id, nombre: mozo.nombre })
-            setPidiendoContrasena(false)
-            setFallo(null)
-          }}
-          onVolver={volverALaLista}
-        />
+        <FormularioMozo tokenStaff={token} onVolver={volverALaLista} />
       ) : !elegido ? (
         <section className={caja ? 'flex flex-col gap-5' : undefined}>
           {caja && cerrada && (
@@ -155,9 +152,11 @@ export default function LoginPin({ caja = false }: { caja?: boolean }) {
             usuarios={staff?.usuarios ?? []}
             grande={caja}
             onElegir={(u) => {
-              setElegido(u)
               setFallo(null)
               setCerrada(false)
+              // El mozo sin la cookie de su dispositivo va directo a usuario y contraseña. En Caja, todos al PIN.
+              if (!caja && u.pideContrasena && u.id !== mozoDelDispositivo) setPidiendoContrasena(true)
+              else setElegido(u)
             }}
           />
           {staff !== null && (
