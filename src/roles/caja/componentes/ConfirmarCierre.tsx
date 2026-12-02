@@ -13,8 +13,6 @@ const ESTADOS: Record<string, string> = {
   LISTO: 'Listo',
 }
 
-const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-
 // P-09b y P-09c: la confirmación que pide el back antes de cerrar (409 CONFIRMAR_CIERRE). Es un <dialog> modal,
 // como HojaCancelar: el foco queda adentro, arranca en "No, volver" y Escape o tocar afuera es lo mismo que volver.
 // El fondo oscuro es la única excepción a la paleta (DESIGN.md). Sin sombra, aunque Figma dibuja una.
@@ -104,7 +102,7 @@ export default function ConfirmarCierre({
             ref={volver}
             onClick={alVolver}
             disabled={cerrando}
-            className={`flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`}
+            className="boton boton-secundario flex h-[52px] min-w-0 flex-1 px-[18px] text-[15px]"
           >
             <img src={iconoVolver} alt="" width={20} height={20} />
             No, volver
@@ -113,7 +111,7 @@ export default function ConfirmarCierre({
             type="button"
             onClick={alConfirmar}
             disabled={cerrando}
-            className={`flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold whitespace-nowrap text-texto-boton disabled:opacity-[.38] ${foco}`}
+            className="boton boton-principal flex h-[52px] min-w-0 flex-1 px-[18px] text-[15px] whitespace-nowrap"
           >
             <img src={iconoRecibo} alt="" width={20} height={20} />
             {cerrando ? 'Cerrando…' : 'Sí, cerrar y emitir ticket'}

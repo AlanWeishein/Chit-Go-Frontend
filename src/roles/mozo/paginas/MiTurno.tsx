@@ -23,7 +23,7 @@ export default function MiTurno() {
         type="button"
         onClick={salir}
         disabled={cerrando}
-        className="mt-8 flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-primario font-semibold text-primario disabled:opacity-60"
+        className="boton boton-secundario mt-8 flex min-h-11 w-full"
       >
         {cerrando ? 'Cerrando…' : 'Cerrar sesión'}
       </button>

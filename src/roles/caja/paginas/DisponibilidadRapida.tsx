@@ -82,7 +82,7 @@ export default function DisponibilidadRapida({
           <button
             type="button"
             onClick={recargar}
-            className={`mt-4 h-11 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario ${foco}`}
+            className="boton boton-secundario mt-4 h-11 px-[18px] text-[15px]"
           >
             Probá de nuevo
           </button>

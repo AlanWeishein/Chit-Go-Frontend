@@ -77,7 +77,7 @@ export default function TarjetaCocina({ pedido, columna, ahora, enviando, alAcci
           type="button"
           onClick={alAccionar}
           disabled={enviando}
-          className="flex h-[52px] w-full shrink-0 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario disabled:cursor-not-allowed disabled:opacity-38"
+          className="boton boton-principal flex h-[52px] w-full shrink-0 px-[18px] text-[15px]"
         >
           {enviando ? (
             'Un momento…'

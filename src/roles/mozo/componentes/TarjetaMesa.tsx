@@ -79,7 +79,7 @@ export default function TarjetaMesa({
           type="button"
           onClick={servir}
           disabled={enviando}
-          className="mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-primario font-semibold text-texto-boton disabled:opacity-60"
+          className="boton boton-principal mt-3 flex min-h-12 w-full"
         >
           {enviando ? 'Un momento…' : 'Marcar como servido'}
         </button>

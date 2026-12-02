@@ -123,7 +123,7 @@ export default function MarcoCaja() {
           type="button"
           onClick={salir}
           disabled={saliendo}
-          className={`flex h-11 shrink-0 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-50 ${foco}`}
+          className="boton boton-secundario flex h-11 shrink-0 px-[18px] text-[15px]"
         >
           <img src={iconoSalir} alt="" />
           Cerrar turno

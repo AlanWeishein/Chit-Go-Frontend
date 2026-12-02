@@ -2,8 +2,6 @@ import { useEffect, useRef } from 'react'
 import iconoVolver from '../../../compartido/ui/iconos/arrow-l-primario.svg'
 import iconoCancelar from '../../../compartido/ui/iconos/x-blanco.svg'
 
-const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-
 // P-36b: la confirmación antes de cancelar un pedido aprobado que la cocina todavía no empezó. Es un <dialog> modal,
 // como ConfirmarCierre: el foco queda adentro, arranca en "No, volver" y Escape o tocar afuera es lo mismo que volver.
 // El fondo oscuro es la única excepción a la paleta (DESIGN.md). Sin sombra, aunque Figma dibuja una.
@@ -63,7 +61,7 @@ export default function ConfirmarCancelacion({
             ref={volver}
             onClick={alVolver}
             disabled={enviando}
-            className={`flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`}
+            className="boton boton-secundario flex h-[52px] min-w-0 flex-1 px-[18px] text-[15px]"
           >
             <img src={iconoVolver} alt="" width={20} height={20} />
             No, volver
@@ -72,7 +70,7 @@ export default function ConfirmarCancelacion({
             type="button"
             onClick={alConfirmar}
             disabled={enviando}
-            className={`flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold whitespace-nowrap text-texto-boton disabled:opacity-[.38] ${foco}`}
+            className="boton boton-principal flex h-[52px] min-w-0 flex-1 px-[18px] text-[15px] whitespace-nowrap"
           >
             <img src={iconoCancelar} alt="" width={20} height={20} />
             {enviando ? 'Un momento…' : 'Sí, cancelar pedido'}

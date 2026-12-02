@@ -123,7 +123,7 @@ export default function Avisos() {
               <button
                 type="button"
                 onClick={recargar}
-                className="mt-4 min-h-11 rounded-xl border-2 border-primario px-5 font-semibold text-primario"
+                className="boton boton-secundario mt-4 min-h-11 px-5"
               >
                 Probá de nuevo
               </button>
