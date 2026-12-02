@@ -22,8 +22,7 @@ import { horaDe } from '../espera'
 
 const rotulo = 'text-[11px] leading-[normal] font-semibold tracking-[0.66px] text-secundario uppercase'
 
-const boton =
-  'flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] px-[18px] text-[15px] leading-[normal] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario disabled:cursor-not-allowed disabled:opacity-38'
+const boton = 'boton flex h-12 min-w-0 flex-1 px-[18px] text-[15px] leading-[normal] whitespace-nowrap'
 
 // Mismo interlineado que en P-08: el aviso hereda 1.5 del body y quedaría más alto que en el Mockup.
 // Y el padding de 14 px del aviso de P-36c: AvisoDeFallo trae 12 y vive en `acceso`, que no se toca.
@@ -168,7 +167,7 @@ export default function PedidosAprobados() {
           <button
             type="button"
             onClick={cargar}
-            className="mt-4 h-11 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+            className="boton boton-secundario mt-4 h-11 px-[18px] text-[15px]"
           >
             Probá de nuevo
           </button>
@@ -240,7 +239,7 @@ export default function PedidosAprobados() {
                   setACancelar({ id: elegido.id, mesa: elegido.mesa })
                 }}
                 disabled={sinAcciones}
-                className={`${boton} border-[1.5px] border-primario text-primario`}
+                className={`${boton} boton-secundario`}
               >
                 <img src={iconoCancelar} alt="" width={20} height={20} />
                 Cancelar pedido
@@ -249,7 +248,7 @@ export default function PedidosAprobados() {
                 type="button"
                 onClick={() => priorizar(elegido)}
                 disabled={sinAcciones}
-                className={`${boton} bg-primario text-texto-boton`}
+                className={`${boton} boton-principal`}
               >
                 <img src={iconoPrioridad} alt="" width={20} height={20} />
                 {elegido.prioritario ? 'Sacar la prioridad' : 'Priorizar'}

@@ -2,7 +2,7 @@ import type { Entrada } from '../useEntradaMesa'
 
 export const PROBA_DE_NUEVO = 'Revisá la conexión y probá de nuevo.'
 
-export const botonPrincipal = 'h-12 w-full rounded-[14px] bg-primario text-[15px] font-semibold text-texto-boton'
+export const botonPrincipal = 'boton boton-principal h-12 w-full text-[15px]'
 
 // Lo que se ve antes de la carta o del pedido. Va con los tokens de la paleta, como el login; P-35 y P-35b no tienen botones.
 export default function PantallaDeEntrada({

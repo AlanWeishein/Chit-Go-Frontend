@@ -195,7 +195,7 @@ export default function PaginaPedidoCliente() {
 
           <Link
             to={rutaCarta}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario"
+            className="boton boton-secundario flex h-12 w-full px-[18px] text-[15px]"
           >
             <img src={iconoMas} alt="" width={20} height={20} />
             {items.length === 0 ? 'Ver el menú' : 'Agregar más platos'}
@@ -209,9 +209,7 @@ export default function PaginaPedidoCliente() {
             type="button"
             onClick={enviar}
             disabled={enviando || bloqueados.length > 0}
-            className={`flex h-[60px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] ${
-              bloqueados.length > 0 ? 'opacity-[.38]' : ''
-            }`}
+            className="boton boton-principal flex h-[60px] min-w-0 flex-1 px-[18px]"
           >
             <img src={iconoEnviar} alt="" width={20} height={20} />
             <span className="flex flex-col text-left whitespace-nowrap">

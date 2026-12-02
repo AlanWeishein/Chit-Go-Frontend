@@ -118,7 +118,7 @@ export default function DetalleMesa() {
               type="button"
               onClick={() => atender(a.id)}
               disabled={enviandoAviso === a.id}
-              className="min-h-11 rounded-xl border-2 border-primario px-4 font-semibold text-primario disabled:opacity-60"
+              className="boton boton-secundario min-h-11 px-4"
             >
               {enviandoAviso === a.id ? 'Un momento…' : 'Atendido'}
             </button>

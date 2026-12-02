@@ -7,8 +7,6 @@ interface Props {
   onCerrar?: () => void;
 }
 
-const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario';
-
 // DD/MM/AAAA HH:MM, la hora del local (la del navegador de Caja).
 function fechaYHora(iso: string): string {
   const f = new Date(iso);
@@ -54,7 +52,7 @@ export const VistaTicket: React.FC<Props> = ({ ticket, onCerrar }) => {
         <button
           type="button"
           onClick={handleImprimir}
-          className={`h-11 min-w-0 flex-1 rounded-[14px] bg-primario px-3 text-[15px] font-semibold text-texto-boton ${foco}`}
+          className="boton boton-principal h-11 min-w-0 flex-1 px-3 text-[15px]"
         >
           Imprimir
         </button>
@@ -62,7 +60,7 @@ export const VistaTicket: React.FC<Props> = ({ ticket, onCerrar }) => {
           <button
             type="button"
             onClick={onCerrar}
-            className={`h-11 min-w-0 flex-1 rounded-[14px] border-[1.5px] border-primario px-3 text-[15px] font-semibold text-primario ${foco}`}
+            className="boton boton-secundario h-11 min-w-0 flex-1 px-3 text-[15px]"
           >
             Listo
           </button>

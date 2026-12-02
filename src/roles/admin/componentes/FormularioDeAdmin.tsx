@@ -201,7 +201,7 @@ export default function FormularioDeAdmin({ alCrear }: { alCrear: (nombre: strin
       <button
         type="submit"
         disabled={enviando}
-        className={`flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton disabled:opacity-60 ${foco}`}
+        className="boton boton-principal flex h-12 w-full px-[18px] text-[15px]"
       >
         <img src={iconoNuevo} alt="" width={20} height={20} />
         {enviando ? 'Creando…' : 'Crear admin'}

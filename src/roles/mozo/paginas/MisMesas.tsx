@@ -69,7 +69,7 @@ export default function MisMesas() {
             <button
               type="button"
               onClick={reintentar}
-              className="mt-4 min-h-11 rounded-xl border-2 border-primario px-5 font-semibold text-primario"
+              className="boton boton-secundario mt-4 min-h-11 px-5"
             >
               Probá de nuevo
             </button>
@@ -81,7 +81,7 @@ export default function MisMesas() {
             <button
               type="button"
               onClick={() => setVista('salon')}
-              className="mt-6 min-h-11 w-full rounded-xl border-2 border-primario font-semibold text-primario"
+              className="boton boton-secundario mt-6 min-h-11 w-full"
             >
               Ver el salón completo
             </button>

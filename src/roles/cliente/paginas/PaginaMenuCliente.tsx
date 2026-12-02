@@ -230,7 +230,7 @@ export const PaginaMenuCliente: React.FC = () => {
           {sesion.esIniciador && platosEnCarrito === 0 && cuenta !== null && (
             <Link
               to={rutaCuenta}
-              className="flex h-[60px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px]"
+              className="boton boton-principal flex h-[60px] min-w-0 flex-1 px-[18px]"
             >
               <img src={iconoCuenta} alt="" width={20} height={20} />
               <span className="flex flex-col whitespace-nowrap">
@@ -242,7 +242,7 @@ export const PaginaMenuCliente: React.FC = () => {
           {sesion.esIniciador && platosEnCarrito > 0 && (
             <Link
               to={`/mesa/${encodeURIComponent(token)}/pedido`}
-              className="flex h-[60px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px]"
+              className="boton boton-principal flex h-[60px] min-w-0 flex-1 px-[18px]"
             >
               <img src={iconoBolsa} alt="" width={20} height={20} />
               <span className="flex flex-col whitespace-nowrap">

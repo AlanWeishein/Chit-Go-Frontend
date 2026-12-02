@@ -75,7 +75,7 @@ export default function HojaMeVoy({
           type="button"
           onClick={onConfirmar}
           disabled={saliendo}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton"
+          className="boton boton-principal flex h-14 w-full px-[18px] text-[15px]"
         >
           {/* No hay ícono de salir en blanco en el set: el de primario se pasa a blanco con un filtro. */}
           <img src={iconoSalir} alt="" width={20} height={20} className="brightness-0 invert" />
@@ -86,7 +86,7 @@ export default function HojaMeVoy({
           onClick={onVolver}
           disabled={saliendo}
           ref={volver}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario"
+          className="boton boton-secundario flex h-14 w-full px-[18px] text-[15px]"
         >
           <img src={iconoVolver} alt="" width={20} height={20} />
           Volver

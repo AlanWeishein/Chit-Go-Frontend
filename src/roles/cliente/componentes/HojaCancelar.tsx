@@ -52,7 +52,7 @@ export default function HojaCancelar({
           type="button"
           onClick={onConfirmar}
           disabled={cancelando}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton"
+          className="boton boton-principal flex h-14 w-full px-[18px] text-[15px]"
         >
           <img src={iconoXBlanco} alt="" width={20} height={20} />
           {cancelando ? 'Cancelando…' : 'Sí, cancelar el pedido'}
@@ -62,7 +62,7 @@ export default function HojaCancelar({
           onClick={onVolver}
           disabled={cancelando}
           ref={volver}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario"
+          className="boton boton-secundario flex h-14 w-full px-[18px] text-[15px]"
         >
           <img src={iconoVolver} alt="" width={20} height={20} />
           No, volver

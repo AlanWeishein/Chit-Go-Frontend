@@ -11,8 +11,6 @@ const ESTADOS: Record<PedidoAfectado['estado'], { texto: string; icono: string }
   APROBADO: { texto: 'Aprobado', icono: iconoAprobado },
 }
 
-const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-
 // P-10b: al apagar un plato, los pedidos que todavía no empezaron en cocina y lo tienen. Es un <dialog> modal,
 // como ConfirmarCierre: el foco queda adentro, arranca en "No, que sigan" y Escape o tocar afuera es lo mismo que
 // "No, que sigan". El fondo oscuro es la única excepción a la paleta (DESIGN.md). Sin sombra, aunque Figma dibuja una.
@@ -105,7 +103,7 @@ export default function DialogoAfectados({
             type="button"
             onClick={alDejarSeguir}
             disabled={enviando}
-            className={`flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`}
+            className="boton boton-secundario flex h-[52px] min-w-0 flex-1 px-[18px] text-[15px]"
           >
             <img src={iconoVolver} alt="" width={20} height={20} />
             No, que sigan
@@ -115,7 +113,7 @@ export default function DialogoAfectados({
               type="button"
               onClick={alVerComoQuedaron}
               disabled={enviando}
-              className={`flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold whitespace-nowrap text-texto-boton disabled:opacity-[.38] ${foco}`}
+              className="boton boton-principal flex h-[52px] min-w-0 flex-1 px-[18px] text-[15px] whitespace-nowrap"
             >
               {enviando ? 'Un momento…' : 'Ver cómo quedaron'}
             </button>
@@ -124,7 +122,7 @@ export default function DialogoAfectados({
               type="button"
               onClick={alCancelar}
               disabled={enviando}
-              className={`flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold whitespace-nowrap text-texto-boton disabled:opacity-[.38] ${foco}`}
+              className="boton boton-principal flex h-[52px] min-w-0 flex-1 px-[18px] text-[15px] whitespace-nowrap"
             >
               <img src={iconoCancelar} alt="" width={20} height={20} />
               {enviando ? 'Un momento…' : `Sí, cancelar ${n === 1 ? 'el 1' : `los ${n}`}`}

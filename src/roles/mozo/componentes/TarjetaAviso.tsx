@@ -46,7 +46,7 @@ export default function TarjetaAviso({
           type="button"
           onClick={() => alAtender(aviso)}
           disabled={estado === 'enviando'}
-          className="flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-primario px-4 font-semibold text-primario disabled:opacity-60"
+          className="boton boton-secundario flex min-h-11 gap-1.5 px-4"
         >
           <IconoTilde />
           {estado === 'enviando' ? 'Un momento…' : 'Atender'}

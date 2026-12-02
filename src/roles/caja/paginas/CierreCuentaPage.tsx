@@ -27,8 +27,6 @@ import { horaDe } from '../espera';
 
 const rotulo = 'text-[11px] leading-[normal] font-semibold tracking-[0.66px] text-secundario uppercase';
 
-const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario';
-
 // El reloj del Mockup (P-09b) sale oscuro sobre el chip `primario` y no se lee. El SVG trae un solo color, así que se
 // usa como máscara y el color lo pone el token (como los íconos del menú de MarcoCaja).
 function IconoRelojBlanco() {
@@ -254,7 +252,7 @@ export const CierreCuentaPage: React.FC = () => {
           <button
             type="button"
             onClick={cargarCuentas}
-            className={`mt-4 h-11 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario ${foco}`}
+            className="boton boton-secundario mt-4 h-11 px-[18px] text-[15px]"
           >
             Probá de nuevo
           </button>
@@ -300,7 +298,8 @@ export const CierreCuentaPage: React.FC = () => {
                   type="button"
                   onClick={handleReimprimir}
                   disabled={reimprimiendo}
-                  className={`flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border-[1.25px] border-dashed border-secundario px-[18px] text-[15px] font-semibold text-secundario disabled:opacity-[.38] ${foco}`}
+                  // Ni principal ni secundario: lleva `boton` solo (apretado, foco y deshabilitado) y su borde punteado.
+                  className="boton flex h-12 w-full border-[1.25px] border-dashed border-secundario px-[18px] text-[15px] text-secundario"
                 >
                   <img src={iconoImpresora} alt="" width={20} height={20} />
                   {reimprimiendo ? 'Trayendo el ticket…' : 'Reimprimir ticket'}
@@ -342,7 +341,7 @@ export const CierreCuentaPage: React.FC = () => {
                   type="button"
                   onClick={() => handleIntentarCerrar(elegida)}
                   disabled={procesandoCierre}
-                  className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton disabled:opacity-[.38] ${foco}`}
+                  className="boton boton-principal flex h-[52px] w-full px-[18px] text-[15px]"
                 >
                   <img src={iconoRecibo} alt="" />
                   Cerrar cuenta y emitir ticket

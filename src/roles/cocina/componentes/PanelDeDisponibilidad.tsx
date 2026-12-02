@@ -62,7 +62,7 @@ export default function PanelDeDisponibilidad({ alCerrar }: { alCerrar: () => vo
             ref={cerrarRef}
             type="button"
             onClick={alCerrar}
-            className={`flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] border-[1.5px] border-primario px-3.5 text-[15px] font-semibold text-primario ${foco}`}
+            className="boton boton-secundario flex h-11 shrink-0 gap-1.5 px-3.5 text-[15px]"
           >
             <img src={iconoCerrar} alt="" width={20} height={20} />
             Cerrar
@@ -102,7 +102,7 @@ export default function PanelDeDisponibilidad({ alCerrar }: { alCerrar: () => vo
             <button
               type="button"
               onClick={recargar}
-              className={`mt-4 h-11 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario ${foco}`}
+              className="boton boton-secundario mt-4 h-11 px-[18px] text-[15px]"
             >
               Probá de nuevo
             </button>

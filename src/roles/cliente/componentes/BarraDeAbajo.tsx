@@ -84,9 +84,7 @@ export default function BarraDeAbajo({
           type="button"
           onClick={llamar}
           disabled={llamado === 'llamando'}
-          className={`flex items-center justify-center rounded-[14px] ${
-            avisado ? 'bg-fondo text-texto' : 'border-[1.5px] border-primario text-primario'
-          } ${
+          className={`boton flex ${avisado ? 'bg-fondo text-texto' : 'boton-secundario'} ${
             conAccion
               ? 'h-[60px] w-[108px] shrink-0 flex-col gap-[3px] p-1.5 text-xs font-medium'
               : 'h-14 min-w-0 flex-1 gap-2 px-[18px] text-[15px] font-semibold'

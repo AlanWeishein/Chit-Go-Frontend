@@ -15,7 +15,7 @@ export default function SinPlatos({ onQuitarFiltro }: { onQuitarFiltro: () => vo
       <button
         type="button"
         onClick={onQuitarFiltro}
-        className="flex h-12 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario"
+        className="boton boton-secundario flex h-12 px-[18px] text-[15px]"
       >
         <img src={iconoQuitar} alt="" width={20} height={20} />
         Quitar el filtro
