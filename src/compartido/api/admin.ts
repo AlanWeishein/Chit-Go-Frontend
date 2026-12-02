@@ -1,4 +1,5 @@
 import { api } from './http'
+import type { Pagina } from './paginacion'
 
 // La carta del Admin (P-14, P-14b y P-14c, HU-12). Sesión de Admin: Caja recibe 403.
 // Sin DELETE de platos: sacar un plato de la carta es cambiarDisponibilidad de platos.ts (decidido el 29/10).
@@ -31,9 +32,18 @@ export interface DatosDePlato {
   etiquetaIds: number[]
 }
 
-// Todos los platos del local, también los fuera de carta, en el orden de la carta y después por nombre.
-export function listarPlatosAdmin() {
-  return api<PlatoAdmin[]>('/admin/platos')
+export interface FiltrosDePlatos {
+  q?: string // busca en el nombre, sin mirar mayúsculas ni tildes
+  categoriaId?: number
+}
+
+// Una página de la carta (ST-42): todos los platos del local, también los fuera de carta, en el orden de la carta y
+// después por nombre. El back hace la búsqueda y el filtro. Una categoría de otro local da la página vacía.
+export function listarPlatosAdmin(page: number, size: number, filtros: FiltrosDePlatos = {}) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  if (filtros.q) query.set('q', filtros.q)
+  if (filtros.categoriaId !== undefined) query.set('categoriaId', String(filtros.categoriaId))
+  return api<Pagina<PlatoAdmin>>(`/admin/platos?${query.toString()}`)
 }
 
 // 201 con el plato. Nace disponible y sin destacar.
