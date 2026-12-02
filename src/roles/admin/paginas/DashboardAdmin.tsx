@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { listarAuditoria, textoDeAccion, type RegistroDeAuditoria } from '../../../compartido/api/auditoria'
 import { textoDelError } from '../../../compartido/api/errores'
-import { listarMesas } from '../../../compartido/api/mesas'
+import { resumenDeMesas } from '../../../compartido/api/mesas'
 import { listarVentasDelPeriodo, obtenerTiemposDePreparacion, obtenerVentas, type Venta } from '../../../compartido/api/reportes'
 import { useSesion } from '../../../compartido/sesion/SesionContext'
 import iconoElegido from '../../../compartido/ui/iconos/check-14.svg'
@@ -227,7 +227,7 @@ export default function DashboardAdmin() {
   const ventas = useBloque(() => obtenerVentas('admin', hoy, hoy))
   const ventasAntes = useBloque(() => obtenerVentas('admin', mismoDia, mismoDia))
   const tiempos = useBloque(() => obtenerTiemposDePreparacion('admin', hoy, hoy))
-  const mesas = useBloque(listarMesas)
+  const mesas = useBloque(resumenDeMesas) // el total y las inhabilitadas, sin pedir todas las mesas (ST-42)
   const actividad = useBloque(() => listarAuditoria('admin', 0, 4))
   // Un solo pedido, de lunes a hoy: Hoy sale de filtrar esas cuentas, y cambiar de vista no vuelve a pedir.
   const ventasDeLaSemana = useBloque(() => listarVentasDelPeriodo('admin', aTexto(lunes), hoy))
@@ -243,8 +243,8 @@ export default function DashboardAdmin() {
   const variacion = v !== null && !sinVentas && antes > 0 ? Math.round(((v.totalVentas - antes) / antes) * 100) : null
 
   const t = tiempos.datos
-  const totalMesas = mesas.datos?.length ?? 0
-  const inhabilitadas = mesas.datos?.filter((m) => m.inhabilitada).length ?? 0
+  const totalMesas = mesas.datos?.total ?? 0
+  const inhabilitadas = mesas.datos?.inhabilitadas ?? 0
   const filas: RegistroDeAuditoria[] = actividad.datos?.contenido ?? []
   const cuentas = ventasDeLaSemana.datos
   const barras = cuentas === null ? [] : vista === 'hoy' ? barrasDeHoy(cuentas, hoy, ahora.getHours()) : barrasDeLaSemana(cuentas, lunes, hoy)

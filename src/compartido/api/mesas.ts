@@ -4,19 +4,37 @@ import type { MesaAdmin } from '../tipos/mesas'
 
 // Las mesas del Admin (MesasAdminController, HU-13). Todo es del local de la sesión: el back no recibe localId.
 
-const POR_PAGINA = 100 // el máximo que acepta el back
+const TODAS_POR_PAGINA = 100 // el máximo que acepta el back
 
-// Todas las mesas del local. GET /admin/mesas pagina, y P-15 las muestra todas, así que se piden de a 100 hasta la
-// última. Si una página falla, falla todo, para no mostrar una lista a medias. El back ordena el número como texto
-// ("1", "21", "3"): acá se reordena con los números como números ("1", "3", "21").
+// Una página de las mesas activas del local (ST-42). El back ordena los números como números ("1", "3", "21", y "A2"
+// antes que "A10"). Con `mesaId` se ignora `page` y el back devuelve la página donde cae esa mesa, con su número en
+// `page`. Una mesa de otro local o dada de baja da 404 "La mesa no existe".
+export function listarPaginaDeMesas(page: number, size: number, mesaId?: number): Promise<Pagina<MesaAdmin>> {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  if (mesaId !== undefined) query.set('mesaId', String(mesaId))
+  return api<Pagina<MesaAdmin>>(`/admin/mesas?${query.toString()}`)
+}
+
+// Cuántas mesas activas tiene el local y cuántas de ellas están inhabilitadas (ST-42).
+export interface ResumenDeMesas {
+  total: number
+  inhabilitadas: number
+}
+
+export function resumenDeMesas(): Promise<ResumenDeMesas> {
+  return api<ResumenDeMesas>('/admin/mesas/resumen')
+}
+
+// Todas las mesas del local, de a 100 hasta la última página, en el orden del back. La usan las mesas del mozo en
+// P-23 y "Imprimir todos" de P-15. Si una página falla, falla todo, para no mostrar una lista a medias.
 export async function listarMesas(): Promise<MesaAdmin[]> {
   const todas: MesaAdmin[] = []
   for (let page = 0; ; page++) {
-    const pagina = await api<Pagina<MesaAdmin>>(`/admin/mesas?page=${page}&size=${POR_PAGINA}`)
+    const pagina = await listarPaginaDeMesas(page, TODAS_POR_PAGINA)
     todas.push(...pagina.contenido)
     if (page + 1 >= pagina.totalPaginas) break
   }
-  return todas.sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true }))
+  return todas
 }
 
 // El número va de 1 a 20 caracteres. Repetido en el local, 409 "Ya existe la mesa N".

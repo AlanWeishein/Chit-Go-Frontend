@@ -7,6 +7,7 @@ import {
   type PlatoAdmin,
 } from '../../../compartido/api/admin'
 import { textoDelError } from '../../../compartido/api/errores'
+import type { Pagina } from '../../../compartido/api/paginacion'
 import iconoAnterior from '../../../compartido/ui/iconos/arrow-l-primario.svg'
 import iconoSiguiente from '../../../compartido/ui/iconos/chevron-r-primario.svg'
 import iconoCategorias from '../../../compartido/ui/iconos/list.svg'
@@ -18,13 +19,13 @@ import iconoDestacado from '../../../compartido/ui/iconos/star.svg'
 import iconoEtiqueta from '../../../compartido/ui/iconos/tag.svg'
 import FiltroDeCategorias from '../../../compartido/ui/FiltroDeCategorias'
 import InterruptorDeDisponibilidad from '../../../compartido/ui/InterruptorDeDisponibilidad'
-import { normalizar } from '../../../compartido/ui/normalizar'
 import { useCambioDeDisponibilidad } from '../../../compartido/ui/useCambioDeDisponibilidad'
 import AvisoDeFallo from '../../acceso/componentes/AvisoDeFallo'
 import { cantidadDePlatos, precio } from '../../cliente/formato'
 import FormularioDePlato from '../componentes/FormularioDePlato'
 
 const POR_PAGINA = 7
+const ESPERA = 300 // ms sin teclear antes de buscar (ST-42)
 
 const rotulo = 'text-[11px] leading-[normal] font-semibold tracking-[0.66px] text-secundario uppercase'
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
@@ -50,47 +51,89 @@ interface Aviso {
   vez: number
 }
 
-// P-14, la carta del Admin (HU-12). La lista es la completa de GET /admin/platos y el filtro y el paginado se hacen
-// acá, en el navegador. El switch de disponible y el diálogo de pedidos afectados son los de la P-10. El alta y la
-// edición se abren en un diálogo sobre la carta (ST-39), sin el id en la URL. Desde el Dashboard se llega con
-// `state: { abrir: 'nuevo' }`.
+// P-14, la carta del Admin (HU-12). El back pagina, busca y filtra por categoría (ST-42): cada página es un
+// GET /admin/platos. Las categorías de los chips vienen enteras. El switch de disponible y el diálogo de pedidos
+// afectados son los de la P-10. El alta y la edición se abren en un diálogo sobre la carta (ST-39), sin el id en la
+// URL. Desde el Dashboard se llega con `state: { abrir: 'nuevo' }`.
 export default function CartaAdmin() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const [platos, setPlatos] = useState<PlatoAdmin[] | null>(null)
-  const [categorias, setCategorias] = useState<CategoriaAdmin[]>([])
-  const [errorLista, setErrorLista] = useState<string | null>(null)
-  const [busqueda, setBusqueda] = useState('')
+  const [page, setPage] = useState(0)
+  const [busqueda, setBusqueda] = useState('') // lo que está escrito
+  const [q, setQ] = useState('') // lo que se le pide al back, ESPERA ms después de la última tecla
   const [categoriaId, setCategoriaId] = useState<number | null>(null)
-  const [pagina, setPagina] = useState(0)
+  const [intento, setIntento] = useState(0) // sube para volver a pedir la misma página y las categorías
+  const [datos, setDatos] = useState<Pagina<PlatoAdmin> | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [claveListo, setClaveListo] = useState<string | null>(null)
+  const [categorias, setCategorias] = useState<CategoriaAdmin[] | null>(null)
+  const [errorCategorias, setErrorCategorias] = useState<string | null>(null)
   // El plato del diálogo, o null para el alta. Sin diálogo, null afuera. `desdeAfuera`: lo abrió el Dashboard.
   const [formulario, setFormulario] = useState<{ plato: PlatoAdmin | null; desdeAfuera?: boolean } | null>(() =>
     (location.state as { abrir?: string } | null)?.abrir === 'nuevo' ? { plato: null, desdeAfuera: true } : null,
   )
   const [avisoDelFormulario, setAvisoDelFormulario] = useState<Aviso | null>(null)
-  const ultimoPedido = useRef(0)
+  const ultimoPedido = useRef(0) // vale solo la última respuesta
   const vez = useRef(0)
   const refNuevo = useRef<HTMLButtonElement>(null)
   const focoANuevo = useRef(false)
 
-  function recargar() {
-    const numero = ++ultimoPedido.current
-    return Promise.all([listarPlatosAdmin(), listarCategorias()])
-      .then(([lista, cats]) => {
-        if (numero !== ultimoPedido.current) return
-        setPlatos(lista)
-        setCategorias(cats)
-        setErrorLista(null)
-      })
-      .catch((err) => {
-        if (numero === ultimoPedido.current) setErrorLista(textoDelError(err))
-      })
-  }
+  const clave = `${page}|${q}|${categoriaId ?? ''}|${intento}`
+  const cargando = claveListo !== clave
 
   useEffect(() => {
-    recargar()
-  }, [])
+    const numero = ++ultimoPedido.current
+    listarPlatosAdmin(page, POR_PAGINA, { q: q || undefined, categoriaId: categoriaId ?? undefined })
+      .then((pagina) => {
+        if (numero !== ultimoPedido.current) return
+        // La página quedó más allá de la última (al editar, un plato cambió de categoría y la lista filtrada se
+        // achicó): se pide la última. Mientras llega, queda a la vista la que estaba.
+        if (page > 0 && pagina.contenido.length === 0 && pagina.totalElementos > 0) {
+          setPage(pagina.totalPaginas - 1)
+          return
+        }
+        setDatos(pagina)
+        setError(null)
+        setClaveListo(clave)
+      })
+      .catch((err) => {
+        if (numero !== ultimoPedido.current) return
+        setError(textoDelError(err))
+        setClaveListo(clave)
+      })
+  }, [clave, page, q, categoriaId])
+
+  // Las categorías, enteras: los chips y la bajada. Se vuelven a pedir con la página, no al pasar de página.
+  useEffect(() => {
+    let vigente = true
+    listarCategorias()
+      .then((cats) => {
+        if (!vigente) return
+        setCategorias(cats)
+        setErrorCategorias(null)
+      })
+      .catch((err) => vigente && setErrorCategorias(textoDelError(err)))
+    return () => {
+      vigente = false
+    }
+  }, [intento])
+
+  // La búsqueda sale ESPERA ms después de la última tecla, y vuelve a la primera página en el mismo evento: un solo
+  // pedido. Si el texto sin los espacios de los costados no cambió, no se pide nada.
+  useEffect(() => {
+    const texto = busqueda.trim()
+    if (texto === q) return
+    const id = setTimeout(() => {
+      setQ(texto)
+      setPage(0)
+    }, ESPERA)
+    return () => clearTimeout(id)
+  }, [busqueda, q])
+
+  function recargar() {
+    setIntento((n) => n + 1)
+  }
 
   // El pedido de abrir el alta (del Dashboard) se limpia, para que el diálogo no vuelva a abrirse al recargar.
   useEffect(() => {
@@ -115,38 +158,25 @@ export default function CartaAdmin() {
 
   const { alternar, cambiando, aviso, exito, dialogo, refDelSwitch } = useCambioDeDisponibilidad(recargar)
 
-  // Buscar o cambiar de categoría vuelve a la primera página.
-  function buscar(texto: string) {
-    setBusqueda(texto)
-    setPagina(0)
-  }
+  // Cambiar de categoría vuelve a la primera página en el mismo evento, sin esperar.
   function elegirCategoria(id: number | null) {
     setCategoriaId(id)
-    setPagina(0)
+    setPage(0)
   }
 
-  const todos = platos ?? []
-  // Si la categoría elegida ya no está (la borraron y la lista se recargó), el filtro vuelve a "Todas".
-  const categoriaElegida = categorias.some((c) => c.id === categoriaId) ? categoriaId : null
-  const texto = normalizar(busqueda.trim())
-  const filtrados = todos.filter(
-    (p) =>
-      (categoriaElegida === null || p.categoria.id === categoriaElegida) &&
-      (texto === '' || normalizar(p.nombre).includes(texto)),
-  )
-  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA))
-  // Si la lista se achica al recargar, la página no se queda más allá de la última.
-  const paginaActual = Math.min(pagina, totalPaginas - 1)
-  const visibles = filtrados.slice(paginaActual * POR_PAGINA, (paginaActual + 1) * POR_PAGINA)
+  const filas = datos?.contenido ?? []
+  // Cada plato tiene una categoría, así que el total de la carta es la suma, sin importar el filtro.
+  const totalPlatos = categorias?.reduce((suma, c) => suma + c.platos, 0) ?? null
+  const errorDeArriba = error ?? errorCategorias
 
   return (
     <section className="flex min-h-full flex-col gap-[18px] bg-fondo px-8 pt-7 pb-6 font-inter text-texto">
       <header className="flex min-h-11 items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5 leading-[normal]">
           <h1 className="titulo text-[25px]">Menú</h1>
-          {platos && (
+          {categorias && totalPlatos !== null && (
             <p className="text-[13px] text-secundario">
-              {cantidadDePlatos(todos.length)} · {categorias.length === 1 ? '1 categoría' : `${categorias.length} categorías`}
+              {cantidadDePlatos(totalPlatos)} · {categorias.length === 1 ? '1 categoría' : `${categorias.length} categorías`}
             </p>
           )}
         </div>
@@ -183,16 +213,16 @@ export default function CartaAdmin() {
         </p>
       )}
 
-      {platos === null && !errorLista ? (
-        <p className="py-10 text-center text-secundario">Cargando la carta…</p>
-      ) : errorLista && platos === null ? (
+      {datos === null && error ? (
         <div className="py-10 text-center">
-          <p role="alert">{errorLista}</p>
+          <p role="alert">{error}</p>
           <button type="button" onClick={recargar} className={`mt-4 ${botonContorno} mx-auto`}>
             Probá de nuevo
           </button>
         </div>
-      ) : todos.length === 0 ? (
+      ) : datos === null ? (
+        <p className="py-10 text-center text-secundario">Cargando la carta…</p>
+      ) : totalPlatos === 0 ? (
         <p className="py-10 text-center text-secundario">Todavía no hay platos en la carta.</p>
       ) : (
         <>
@@ -208,29 +238,31 @@ export default function CartaAdmin() {
               <input
                 type="search"
                 value={busqueda}
-                onChange={(e) => buscar(e.target.value)}
+                onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar plato"
                 aria-label="Buscar plato"
                 className={`h-12 w-full rounded-xl border-[1.25px] border-secundario bg-tarjeta pr-[14px] pl-[42px] text-[15px] text-texto placeholder:text-secundario ${foco}`}
               />
             </div>
-            <FiltroDeCategorias categorias={categorias} elegida={categoriaElegida} alElegir={elegirCategoria} />
+            <FiltroDeCategorias categorias={categorias ?? []} elegida={categoriaId} alElegir={elegirCategoria} />
           </div>
 
-          {errorLista && (
+          {errorDeArriba && (
             <p role="alert" className="text-[13px] text-secundario">
-              {errorLista}{' '}
+              No se pudo actualizar la lista. {errorDeArriba}{' '}
               <button type="button" onClick={recargar} className={`inline-flex min-h-11 items-center font-semibold underline ${foco}`}>
                 Probá de nuevo
               </button>
             </p>
           )}
 
-          {filtrados.length === 0 ? (
-            <p className="py-10 text-center text-secundario">No hay platos con ese filtro.</p>
+          {filas.length === 0 ? (
+            <p aria-busy={cargando} className="py-10 text-center text-secundario">
+              No hay platos con ese filtro.
+            </p>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div aria-busy={cargando} className={`overflow-x-auto ${cargando ? 'opacity-60' : ''}`}>
                 <table className="w-full min-w-[860px] table-fixed border-collapse text-left text-[13px] leading-[normal]">
                   <thead>
                     <tr className={`h-[35px] border-b border-linea ${rotulo}`}>
@@ -246,7 +278,7 @@ export default function CartaAdmin() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibles.map((p) => (
+                    {filas.map((p) => (
                       <tr key={p.id} className="h-[59px] last:h-[58px] not-first:border-t not-first:border-linea">
                         <td className="px-2.5">
                           <div className="flex items-center gap-1.5">
@@ -316,13 +348,13 @@ export default function CartaAdmin() {
 
               <div className="flex items-center justify-between gap-4">
                 <p className="text-[13px] text-secundario">
-                  Mostrando {visibles.length} de {filtrados.length}
+                  Mostrando {filas.length} de {datos.totalElementos}
                 </p>
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => setPagina(paginaActual - 1)}
-                    disabled={paginaActual === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0 || cargando}
                     className={botonContorno}
                   >
                     <img src={iconoAnterior} alt="" width={20} height={20} />
@@ -330,8 +362,8 @@ export default function CartaAdmin() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPagina(paginaActual + 1)}
-                    disabled={paginaActual >= totalPaginas - 1}
+                    onClick={() => setPage((p) => p + 1)}
+                    disabled={page >= datos.totalPaginas - 1 || cargando}
                     className={botonContorno}
                   >
                     <img src={iconoSiguiente} alt="" width={20} height={20} />

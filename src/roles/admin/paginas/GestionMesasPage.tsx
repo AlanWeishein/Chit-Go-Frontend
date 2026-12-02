@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { cambiarInhabilitada, darDeBajaMesa, listarMesas } from '../../../compartido/api/mesas'
+import {
+  cambiarInhabilitada,
+  darDeBajaMesa,
+  listarMesas,
+  listarPaginaDeMesas,
+  resumenDeMesas,
+  type ResumenDeMesas,
+} from '../../../compartido/api/mesas'
 import { statusDe, textoDelError } from '../../../compartido/api/errores'
+import type { Pagina } from '../../../compartido/api/paginacion'
 import { useSesion } from '../../../compartido/sesion/SesionContext'
 import type { MesaAdmin } from '../../../compartido/tipos/mesas'
 import iconoInhabilitada from '../../../compartido/ui/iconos/ban-blanco-14.svg'
@@ -34,21 +42,25 @@ const botonContorno = 'boton boton-secundario flex h-11 px-[18px] text-[15px]'
 // Con localhost el QR apunta a la compu de quien lo abrió y el celular no llega (ver la ST-31).
 const esLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 
-function bajada(mesas: MesaAdmin[]): string {
-  const total = mesas.length === 1 ? '1 mesa' : `${mesas.length} mesas`
-  const inhabilitadas = mesas.filter((m) => m.inhabilitada).length
-  const partes = [total]
+function bajada({ total, inhabilitadas }: ResumenDeMesas): string {
+  const partes = [total === 1 ? '1 mesa' : `${total} mesas`]
   if (inhabilitadas > 0) partes.push(inhabilitadas === 1 ? '1 inhabilitada' : `${inhabilitadas} inhabilitadas`)
   partes.push('un QR imprimible por mesa (codifica un token, no el número)')
   return partes.join(' · ')
 }
 
-// P-15, las mesas del local y sus QR (HU-13, nodo 2009:6968). La lista es la completa (todas las páginas de
-// GET /admin/mesas) y el back manda solo las activas: una mesa dada de baja sale de la lista al recargar.
-// Imprimir monta P-38 (QrImpreso) fuera de la pantalla y llama a window.print(): al imprimir sale solo eso.
+// Qué página pedir: una por número, o la que contiene una mesa (la que se creó o se editó).
+type Destino = { page: number } | { mesaId: number }
+
+// P-15, las mesas del local y sus QR (HU-13, nodo 2009:6968). El back pagina y ordena (ST-42): cada página es un
+// GET /admin/mesas, y la bajada sale de GET /admin/mesas/resumen. El back manda solo las activas: una mesa dada de
+// baja sale de la lista al recargar. Imprimir monta P-38 (QrImpreso) fuera de la pantalla y llama a window.print():
+// al imprimir sale solo eso.
 export default function GestionMesasPage() {
   const { sesion } = useSesion()
-  const [mesas, setMesas] = useState<MesaAdmin[] | null>(null)
+  const [datos, setDatos] = useState<Pagina<MesaAdmin> | null>(null)
+  const [resumen, setResumen] = useState<ResumenDeMesas | null>(null)
+  const [cargando, setCargando] = useState(true)
   const [errorLista, setErrorLista] = useState<string | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [formulario, setFormulario] = useState<{ mesa: MesaAdmin | null } | null>(null)
@@ -56,10 +68,11 @@ export default function GestionMesasPage() {
   const [aDarDeBaja, setADarDeBaja] = useState<MesaAdmin | null>(null)
   const [enviandoId, setEnviandoId] = useState<number | null>(null)
   const [aImprimir, setAImprimir] = useState<MesaAdmin[] | null>(null)
-  const [pagina, setPagina] = useState(0)
+  const [juntando, setJuntando] = useState(false) // "Imprimir todos" pidiendo todas las mesas
 
   const ultimoPedido = useRef(0) // vale solo la última respuesta
   const hayDatos = useRef(false)
+  const pagina = useRef(0) // la página que se ve: la que se vuelve a pedir después de un cambio
   const enviandoRef = useRef(false) // el estado llega un render tarde: la ref corta el doble toque
   const vez = useRef(0)
 
@@ -67,20 +80,34 @@ export default function GestionMesasPage() {
     setAviso({ texto, error, vez: ++vez.current })
   }
 
-  // Con `irA`, la lista pasa a la página donde cae esa mesa (la que se creó o se editó), así se ve al lado del aviso.
-  function cargar(irA?: number) {
+  // Sin destino, la misma página. Con `conResumen`, también la bajada: después de crear, editar, inhabilitar o dar de
+  // baja. Pasar de página pide solo la página.
+  function cargar(destino: Destino = { page: pagina.current }, conResumen = true) {
     const numero = ++ultimoPedido.current
-    listarMesas()
-      .then((lista) => {
+    setCargando(true)
+    const pedirPagina =
+      'mesaId' in destino
+        ? listarPaginaDeMesas(0, POR_PAGINA, destino.mesaId)
+        : listarPaginaDeMesas(destino.page, POR_PAGINA)
+    Promise.all([pedirPagina, conResumen ? resumenDeMesas() : Promise.resolve(null)])
+      .then(([pag, res]) => {
         if (numero !== ultimoPedido.current) return
+        if (res) setResumen(res)
+        // La página quedó más allá de la última (se dio de baja la única mesa de la última): se pide la última.
+        // Mientras llega, queda a la vista la que estaba.
+        if (pag.page > 0 && pag.contenido.length === 0 && pag.totalElementos > 0) {
+          cargar({ page: pag.totalPaginas - 1 }, false)
+          return
+        }
         hayDatos.current = true
-        setMesas(lista)
-        const indice = irA === undefined ? -1 : lista.findIndex((m) => m.id === irA)
-        if (indice >= 0) setPagina(Math.floor(indice / POR_PAGINA))
+        pagina.current = pag.page
+        setDatos(pag)
         setErrorLista(null)
+        setCargando(false)
       })
       .catch((err) => {
         if (numero !== ultimoPedido.current) return
+        setCargando(false)
         // Con la lista en pantalla, el fallo va al aviso y la lista se queda.
         if (hayDatos.current) avisar(textoDelError(err), true)
         else setErrorLista(textoDelError(err))
@@ -134,13 +161,23 @@ export default function GestionMesasPage() {
     }
   }
 
-  // `todas` es la lista completa: la bajada e "Imprimir todos" la usan entera. La grilla muestra `visibles`.
-  const todas = mesas ?? []
-  const totalPaginas = Math.max(1, Math.ceil(todas.length / POR_PAGINA))
-  // Si la lista se achica al recargar (una baja), la página no se queda más allá de la última.
-  const paginaActual = Math.min(pagina, totalPaginas - 1)
-  const visibles = todas.slice(paginaActual * POR_PAGINA, (paginaActual + 1) * POR_PAGINA)
-  const esLaUltima = paginaActual === totalPaginas - 1
+  // "Imprimir todos" pide todas las mesas al tocarlo: la grilla tiene solo una página.
+  async function imprimirTodas() {
+    if (juntando) return
+    setJuntando(true)
+    try {
+      setAImprimir(await listarMesas())
+    } catch (err) {
+      avisar(textoDelError(err), true)
+    } finally {
+      setJuntando(false)
+    }
+  }
+
+  const visibles = datos?.contenido ?? []
+  const totalPaginas = Math.max(1, datos?.totalPaginas ?? 1)
+  const paginaActual = datos?.page ?? 0
+  const esLaUltima = paginaActual >= totalPaginas - 1
 
   return (
     <>
@@ -148,17 +185,18 @@ export default function GestionMesasPage() {
         <header className="flex min-h-11 items-center justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5 leading-[normal]">
             <h1 className="titulo text-[25px]">Mesas y QR</h1>
-            {mesas && <p className="text-[13px] text-secundario">{bajada(todas)}</p>}
+            {resumen && <p className="text-[13px] text-secundario">{bajada(resumen)}</p>}
           </div>
           <div className="flex shrink-0 gap-2.5">
             <button
               type="button"
-              onClick={() => setAImprimir(todas)}
-              disabled={todas.length === 0}
+              onClick={imprimirTodas}
+              disabled={!resumen || resumen.total === 0 || juntando}
+              aria-busy={juntando}
               className={botonContorno}
             >
               <img src={iconoImprimir} alt="" width={20} height={20} />
-              Imprimir todos
+              {juntando ? 'Un momento…' : 'Imprimir todos'}
             </button>
             <button
               type="button"
@@ -194,9 +232,9 @@ export default function GestionMesasPage() {
             </p>
           ))}
 
-        {mesas === null && !errorLista ? (
+        {datos === null && !errorLista ? (
           <p className="py-10 text-center text-secundario">Cargando las mesas…</p>
-        ) : mesas === null ? (
+        ) : datos === null ? (
           <div className="py-10 text-center">
             <p role="alert">{errorLista}</p>
             <button type="button" onClick={() => cargar()} className={`mx-auto mt-4 ${botonContorno}`}>
@@ -205,8 +243,8 @@ export default function GestionMesasPage() {
           </div>
         ) : (
           <>
-            {todas.length === 0 && <p className="text-secundario">Todavía no hay mesas. Creá la primera.</p>}
-            <ul className="flex flex-wrap items-start gap-4">
+            {datos.totalElementos === 0 && <p className="text-secundario">Todavía no hay mesas. Creá la primera.</p>}
+            <ul aria-busy={cargando} className={`flex flex-wrap items-start gap-4 ${cargando ? 'opacity-60' : ''}`}>
               {visibles.map((m) => (
                 <li
                   key={m.id}
@@ -287,13 +325,13 @@ export default function GestionMesasPage() {
                 </li>
               )}
             </ul>
-            {todas.length > 0 && (
+            {datos.totalElementos > 0 && (
               <Paginacion
                 pagina={paginaActual}
                 totalPaginas={totalPaginas}
                 mostrando={visibles.length}
-                total={todas.length}
-                alCambiar={setPagina}
+                total={datos.totalElementos}
+                alCambiar={(page) => cargar({ page }, false)}
               />
             )}
           </>
@@ -309,7 +347,7 @@ export default function GestionMesasPage() {
             alGuardar={(mesa, nueva) => {
               setFormulario(null)
               avisar(nueva ? `Se creó la Mesa ${mesa.numero}.` : `Se guardó la Mesa ${mesa.numero}.`)
-              cargar(mesa.id) // la lista sigue a la mesa, también si al editarla cambió de número y de página
+              cargar({ mesaId: mesa.id }) // la lista sigue a la mesa, también si al editarla cambió de número y de página
             }}
             alPedirBaja={(mesa) => {
               setFormulario(null)
