@@ -129,7 +129,7 @@ export default function AusenciasDelEmpleado({
           type="button"
           onClick={alPedirCarga}
           disabled={deshabilitado}
-          className={`flex h-11 w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`}
+          className="boton boton-secundario flex h-11 w-full px-[18px] text-[15px]"
         >
           <img src={iconoMas} alt="" width={20} height={20} />
           Cargar ausencia

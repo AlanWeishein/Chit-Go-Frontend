@@ -6,7 +6,7 @@ import iconoInfo from '../../../compartido/ui/iconos/info.svg'
 import AvisoDeFallo from '../../acceso/componentes/AvisoDeFallo'
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-const botonContorno = `flex h-12 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario ${foco}`
+const botonContorno = 'boton boton-secundario flex h-12 shrink-0 px-[18px] text-[15px]'
 
 // Con localhost la dirección apunta a la compu de quien abrió el panel y el televisor no llega (ver la ST-31).
 const esLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)

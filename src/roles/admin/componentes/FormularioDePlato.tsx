@@ -40,8 +40,8 @@ import ErrorDeCampo from './ErrorDeCampo'
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
 const focoDelCampo = 'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primario'
 const rotulo = 'text-[13px] leading-[normal] font-medium'
-const botonContorno = `flex items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] font-semibold text-primario disabled:opacity-[.38] ${foco}`
-const botonLleno = `flex items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] font-semibold text-texto-boton disabled:opacity-[.38] ${foco}`
+const botonContorno = 'boton boton-secundario flex px-[18px]'
+const botonLleno = 'boton boton-principal flex px-[18px]'
 
 // El borde del campo con error pasa a 2 px, como los de Nombre y Precio en el Mockup.
 const bordeDe = (conError: boolean) => (conError ? 'border-2 border-primario' : 'border-[1.25px] border-secundario')

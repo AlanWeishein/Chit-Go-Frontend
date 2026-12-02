@@ -8,7 +8,7 @@ import { ERROR_DE_PIN, PIN_VALIDO, generarPin } from '../datosDeEmpleado'
 import ErrorDeCampo from './ErrorDeCampo'
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-const botonContorno = `flex h-12 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`
+const botonContorno = 'boton boton-secundario flex h-12 px-[18px] text-[15px]'
 
 // P-23d, "Blanquear PIN" (HU-14, CP-10-06). POST /admin/empleados/{id}/pin con el PIN provisorio que escribe el Admin:
 // el back vuelve los intentos a 0, levanta el bloqueo y le pide elegir uno propio al entrar. Mismo <dialog> que
@@ -124,7 +124,7 @@ export default function BlanquearPin({
           <button
             type="submit"
             disabled={enviando}
-            className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton disabled:opacity-[.38] ${foco}`}
+            className="boton boton-principal flex h-12 flex-1 px-[18px] text-[15px]"
           >
             {enviando ? 'Blanqueando…' : 'Blanquear PIN'}
           </button>

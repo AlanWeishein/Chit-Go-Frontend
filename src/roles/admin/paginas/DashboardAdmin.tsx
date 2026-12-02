@@ -18,7 +18,7 @@ import { fechaHoraCorta, nombreDeEntidad } from '../componentes/DetalleDeAuditor
 // Todo es de hoy, en la zona del navegador, como Reportes (P-17). No se actualiza en vivo: se pide al entrar.
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-const botonContorno = `flex h-11 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario ${foco}`
+const botonContorno = 'boton boton-secundario flex h-11 px-[18px] text-[15px]'
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 

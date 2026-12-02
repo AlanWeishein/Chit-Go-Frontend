@@ -102,7 +102,7 @@ export default function InhabilitarMesa({
             type="button"
             onClick={alVolver}
             disabled={enviando}
-            className={`min-h-12 flex-1 rounded-xl border-2 border-primario font-semibold text-primario disabled:opacity-60 ${foco}`}
+            className="boton boton-secundario min-h-12 flex-1"
           >
             ← No, volver
           </button>
@@ -110,7 +110,7 @@ export default function InhabilitarMesa({
             type="button"
             onClick={confirmar}
             disabled={enviando}
-            className={`min-h-12 flex-1 rounded-xl bg-primario font-semibold text-texto-boton disabled:opacity-60 ${foco}`}
+            className="boton boton-principal min-h-12 flex-1"
           >
             {enviando ? 'Un momento…' : 'Sí, inhabilitar'}
           </button>

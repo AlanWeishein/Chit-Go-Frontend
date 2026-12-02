@@ -26,7 +26,7 @@ const FECHAS: { valor: Fecha; texto: string }[] = [
 ]
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-const botonContorno = `flex h-11 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`
+const botonContorno = 'boton boton-secundario flex h-11 px-[18px] text-[15px]'
 const rotulo = 'text-[11px] leading-[normal] font-semibold tracking-[0.66px] text-secundario uppercase'
 const caja = `h-12 rounded-[14px] border-[1.25px] border-secundario bg-tarjeta text-[15px] text-texto ${foco}`
 

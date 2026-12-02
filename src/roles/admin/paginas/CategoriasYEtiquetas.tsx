@@ -40,8 +40,8 @@ const ETIQUETAS_POR_PAGINA = 7
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
 const rotulo = 'text-[13px] leading-[normal] font-medium'
-const botonContorno = `flex items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario font-semibold text-primario disabled:opacity-[.38] ${foco}`
-const botonLleno = `flex items-center justify-center gap-2 rounded-[14px] bg-primario font-semibold text-texto-boton disabled:opacity-[.38] ${foco}`
+const botonContorno = 'boton boton-secundario flex'
+const botonLleno = 'boton boton-principal flex'
 const campo = (conError: boolean) =>
   `h-12 w-full rounded-xl bg-tarjeta px-3.5 text-[15px] leading-[normal] text-texto placeholder:text-secundario ${
     conError ? 'border-2 border-primario' : 'border-[1.25px] border-secundario'

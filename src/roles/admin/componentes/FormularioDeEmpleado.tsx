@@ -66,8 +66,8 @@ const ROLES: { valor: RolDeEmpleado; texto: string; detalle: string; icono: stri
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
 const rotulo = 'text-[13px] leading-[normal] font-medium'
-const botonContorno = `flex items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] font-semibold text-primario disabled:opacity-[.38] ${foco}`
-const botonLleno = `flex items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] font-semibold text-texto-boton disabled:opacity-[.38] ${foco}`
+const botonContorno = 'boton boton-secundario flex px-[18px]'
+const botonLleno = 'boton boton-principal flex px-[18px]'
 const bordeDe = (conError: boolean) => (conError ? 'border-2 border-primario' : 'border-[1.25px] border-secundario')
 const campo = (conError: boolean) =>
   `h-12 w-full rounded-xl bg-tarjeta px-3.5 text-[15px] leading-[normal] text-texto placeholder:text-secundario disabled:opacity-[.6] ${bordeDe(conError)} ${foco}`

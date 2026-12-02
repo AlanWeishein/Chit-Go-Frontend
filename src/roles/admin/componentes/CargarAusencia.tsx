@@ -156,7 +156,7 @@ export default function CargarAusencia({
             type="button"
             onClick={alCancelar}
             disabled={enviando}
-            className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`}
+            className="boton boton-secundario flex h-12 flex-1 px-[18px] text-[15px]"
           >
             <img src={iconoCancelar} alt="" width={20} height={20} />
             Cancelar
@@ -164,7 +164,7 @@ export default function CargarAusencia({
           <button
             type="submit"
             disabled={enviando}
-            className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton disabled:opacity-[.38] ${foco}`}
+            className="boton boton-principal flex h-12 flex-1 px-[18px] text-[15px]"
           >
             {enviando ? 'Cargando…' : 'Cargar ausencia'}
           </button>

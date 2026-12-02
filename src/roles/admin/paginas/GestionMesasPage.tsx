@@ -29,7 +29,7 @@ interface Aviso {
 const POR_PAGINA = 12 // 3 filas de 4 tarjetas a 1280 px (ST-35)
 
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario'
-const botonContorno = `flex h-11 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-primario px-[18px] text-[15px] font-semibold text-primario disabled:opacity-[.38] ${foco}`
+const botonContorno = 'boton boton-secundario flex h-11 px-[18px] text-[15px]'
 
 // Con localhost el QR apunta a la compu de quien lo abrió y el celular no llega (ver la ST-31).
 const esLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
@@ -163,7 +163,7 @@ export default function GestionMesasPage() {
             <button
               type="button"
               onClick={() => setFormulario({ mesa: null })}
-              className={`flex h-11 items-center justify-center gap-2 rounded-[14px] bg-primario px-[18px] text-[15px] font-semibold text-texto-boton ${foco}`}
+              className="boton boton-principal flex h-11 px-[18px] text-[15px]"
             >
               <img src={iconoNueva} alt="" width={20} height={20} />
               Nueva mesa
@@ -251,9 +251,10 @@ export default function GestionMesasPage() {
                     type="button"
                     onClick={() => setAImprimir([m])}
                     aria-label={`Imprimir el QR de la Mesa ${m.numero}`}
+                    // Inhabilitada, ni principal ni secundario: `boton` solo (apretado y foco) con su borde punteado.
                     className={
                       m.inhabilitada
-                        ? `flex h-11 w-full items-center justify-center gap-2 rounded-[14px] border-[1.25px] border-dashed border-secundario px-[18px] text-[15px] font-semibold ${foco}`
+                        ? 'boton flex h-11 w-full border-[1.25px] border-dashed border-secundario px-[18px] text-[15px]'
                         : `${botonContorno} w-full`
                     }
                   >

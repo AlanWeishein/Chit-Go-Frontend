@@ -204,7 +204,7 @@ export default function DetalleDeAuditoria({
           ref={cerrarRef}
           type="button"
           onClick={alCerrar}
-          className="mt-6 min-h-12 w-full rounded-xl border-2 border-primario font-semibold text-primario"
+          className="boton boton-secundario mt-6 min-h-12 w-full"
         >
           Cerrar
         </button>
