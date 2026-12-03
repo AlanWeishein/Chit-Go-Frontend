@@ -77,6 +77,7 @@ export const ACCIONES: Record<string, string> = {
   DESBLOQUEAR_ADMIN: 'Desbloqueó Admin',
   CREAR_LOCAL: 'Creó local',
   DESBLOQUEAR_GERENTE: 'Desbloqueó Gerente/Dueño',
+  CAMBIAR_INACTIVIDAD: 'Cambió el tiempo de inactividad',
 }
 
 // Las entidades que se auditan. USUARIO es un Admin (HU-16); los empleados van como EMPLEADO.

@@ -40,6 +40,7 @@ import AdministradoresAdmin from './roles/admin/paginas/AdministradoresAdmin'
 import GestionMesasPage from './roles/admin/paginas/GestionMesasPage'
 import EmpleadosAdmin from './roles/admin/paginas/EmpleadosAdmin'
 import ConfiguracionAdmin from './roles/admin/paginas/ConfiguracionAdmin'
+import AccesosAdmin from './roles/admin/paginas/AccesosAdmin'
 import ReportesAdmin from './roles/admin/paginas/ReportesAdmin'
 import AuditoriaAdmin from './roles/admin/paginas/AuditoriaAdmin'
 import SoloPara from './roles/admin/componentes/SoloPara'
@@ -150,7 +151,9 @@ export default function App() {
             </SoloPara>
           }
         />
-        {/* La configuración del local (P-34) y el link de la pantalla del salón (HU-17). */}
+        {/* El QR y el link de staff y el link de caja (RF-13, ST-43). Los ven los dos; cada uno pide a su ruta. */}
+        <Route path="accesos" element={<SoloPara roles={LOS_DOS}><AccesosAdmin /></SoloPara>} />
+        {/* La configuración del local (P-34): el tiempo de inactividad (ST-43) y el link de la pantalla del salón (HU-17). */}
         <Route path="configuracion" element={<SoloPara roles={SOLO_ADMIN}><ConfiguracionAdmin /></SoloPara>} />
         <Route path="*" element={<InicioDelAdmin />} />
       </Route>

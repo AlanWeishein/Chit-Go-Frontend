@@ -80,6 +80,8 @@ function parte(clave: string, valor: unknown): string | null {
     case 'motivo':
     case 'motivoInhabilitacion':
       return `Motivo: ${String(valor)}`
+    case 'minutosInactividadSesion':
+      return `${String(valor)} minutos`
     case 'ticketId':
       return `Ticket #${String(valor)}`
     case 'pedidosCancelados':
