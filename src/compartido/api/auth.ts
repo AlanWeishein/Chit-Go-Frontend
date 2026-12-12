@@ -11,9 +11,8 @@ export interface Local {
   nombre: string
 }
 
-// La devuelven POST /auth/pin, POST /auth/admin/login y GET /auth/sesion. Es plana.
+// La devuelve solo GET /auth/sesion: los logins responden 204 y dejan la cookie. Es plana.
 export interface Sesion {
-  id: number
   nombre: string
   rol: Rol
   local: Local | null // null para el Gerente/Dueño
@@ -195,7 +194,7 @@ function guardarSesionMock(s: Sesion | null) {
     /* sin storage: el mock simplemente no persiste */
   }
 }
-function nuevaSesionMock(base: { id: number; nombre: string; rol: Rol; local: Local | null }): Sesion {
+function nuevaSesionMock(base: { nombre: string; rol: Rol; local: Local | null }): Sesion {
   const minutos = base.rol === 'CAJA' ? 60 : 10 // inactividad por rol (09/10)
   const sesion: Sesion = {
     ...base,
@@ -231,14 +230,14 @@ async function mockLoginPin(tokenStaff: string, usuarioId: number, pin: string):
   }
   if (u.provisoria) throw problema(403, 'Forbidden', 'Hay que elegir la credencial', 'CREDENCIAL_PROVISORIA')
   intentosMock[u.id] = 0
-  return nuevaSesionMock({ id: u.id, nombre: u.nombre, rol: u.rol, local: LOCAL_MOCK })
+  return nuevaSesionMock({ nombre: u.nombre, rol: u.rol, local: LOCAL_MOCK })
 }
 
 async function mockLoginAdmin(email: string, password: string): Promise<Sesion> {
   await pausa(400)
   const a = ADMINS_MOCK.find((x) => x.email === email && x.password === password)
   if (!a) throw problema(401, 'Unauthorized', 'Credenciales inválidas')
-  return nuevaSesionMock({ id: a.id, nombre: a.nombre, rol: a.rol, local: a.local })
+  return nuevaSesionMock({ nombre: a.nombre, rol: a.rol, local: a.local })
 }
 
 async function mockSesion(): Promise<Sesion> {
@@ -249,6 +248,14 @@ async function mockSesion(): Promise<Sesion> {
 
 /* ---------------- Funciones públicas ---------------- */
 
+// Los logins responden 204 y solo dejan la cookie: quién entró se pregunta a GET /auth/sesion.
+// Justo después de un login correcto no debería dar 401; si pasa, se muestra el error genérico.
+async function sesionDelLogin(): Promise<Sesion> {
+  const sesion = await obtenerSesion()
+  if (!sesion) throw new LoginFallido({ motivo: 'red' })
+  return sesion
+}
+
 // GET /public/staff/{tokenStaff}. Un token inválido da 404.
 export function obtenerDatosStaff(tokenStaff: string): Promise<DatosStaff> {
   return conTraduccion('staff', () =>
@@ -256,22 +263,22 @@ export function obtenerDatosStaff(tokenStaff: string): Promise<DatosStaff> {
   )
 }
 
-// POST /auth/pin
+// POST /auth/pin → 204, y después GET /auth/sesion
 export function loginConPin(tokenStaff: string, usuarioId: number, pin: string): Promise<Sesion> {
-  return conTraduccion('pin', () =>
-    USAR_MOCKS
-      ? mockLoginPin(tokenStaff, usuarioId, pin)
-      : api<Sesion>('/auth/pin', { method: 'POST', body: JSON.stringify({ tokenStaff, usuarioId, pin }) }),
-  )
+  return conTraduccion('pin', async () => {
+    if (USAR_MOCKS) return mockLoginPin(tokenStaff, usuarioId, pin)
+    await api<void>('/auth/pin', { method: 'POST', body: JSON.stringify({ tokenStaff, usuarioId, pin }) })
+    return sesionDelLogin()
+  })
 }
 
-// POST /auth/admin/login
+// POST /auth/admin/login → 204, y después GET /auth/sesion
 export function loginAdmin(email: string, password: string): Promise<Sesion> {
-  return conTraduccion('admin', () =>
-    USAR_MOCKS
-      ? mockLoginAdmin(email, password)
-      : api<Sesion>('/auth/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  )
+  return conTraduccion('admin', async () => {
+    if (USAR_MOCKS) return mockLoginAdmin(email, password)
+    await api<void>('/auth/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+    return sesionDelLogin()
+  })
 }
 
 // GET /auth/dispositivo: el front no puede leer la cookie de dispositivo. 204 (o cualquier falla) = no hay,
@@ -284,22 +291,25 @@ export async function obtenerDispositivo(): Promise<Dispositivo | null> {
   }
 }
 
-// POST /auth/mozo/login (P-32). Deja la cookie de dispositivo y la de sesión, y devuelve la sesión, como /auth/pin.
-// No tiene mock: con VITE_MOCKS=true también va al back.
+// POST /auth/mozo/login (P-32) → 204. Deja la cookie de dispositivo y la de sesión; la sesión se pide después,
+// como en /auth/pin. No tiene mock: con VITE_MOCKS=true también va al back.
 export function loginMozo(tokenStaff: string, nombreUsuario: string, password: string): Promise<Sesion> {
-  return conTraduccion('mozo', () =>
-    api<Sesion>('/auth/mozo/login', {
+  return conTraduccion('mozo', async () => {
+    await api<void>('/auth/mozo/login', {
       method: 'POST',
       body: JSON.stringify({ tokenStaff, nombreUsuario, password }),
-    }),
-  )
+    })
+    return sesionDelLogin()
+  })
 }
 
-// POST /auth/credencial (P-29, P-30, P-31 y P-32b). Devuelve la sesión nueva, ya sin la marca.
+// POST /auth/credencial (P-29, P-30, P-31 y P-32b) → 204 con una cookie nueva. La sesión que se pide después ya
+// viene sin la marca.
 export function elegirCredencial(credencial: CredencialNueva): Promise<Sesion> {
-  return conTraduccion('credencial', () =>
-    api<Sesion>('/auth/credencial', { method: 'POST', body: JSON.stringify(credencial) }),
-  )
+  return conTraduccion('credencial', async () => {
+    await api<void>('/auth/credencial', { method: 'POST', body: JSON.stringify(credencial) })
+    return sesionDelLogin()
+  })
 }
 
 // GET /auth/sesion: el front no puede leer la cookie, así que pregunta quién está logueado. 401 = nadie.
