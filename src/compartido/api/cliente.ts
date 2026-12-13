@@ -153,6 +153,7 @@ export function entrarALaMesa(tokenQR: string): Promise<SesionMesa> {
   const entrada = conTraduccion('sesion', () =>
     api<SesionMesa>(`${rutaMesa(tokenQR)}/sesiones`, {
       method: 'POST',
+      // Dónde se guarda este token y qué riesgo tiene: el comentario de arriba de sesionMesa.ts.
       headers: tokenGuardado ? { 'X-Session-Token': tokenGuardado } : undefined,
     }),
   )
